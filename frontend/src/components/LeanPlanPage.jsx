@@ -20,6 +20,8 @@ const FOOD = {
   crispy3:  { name: 'Oven crispy chicken (300 g breast)',     kcal: 505, p: 73, c: 25, f: 9 },
   nuggets:  { name: '4 Chicken McNuggets',                    kcal: 170, p: 9,  c: 10, f: 10 },
   allumettes: { name: 'Oven allumettes (250 g)',             kcal: 343, p: 7.5, c: 55, f: 10 },
+  allumettesHalf: { name: 'Oven allumettes (125 g)',         kcal: 172, p: 3.75, c: 27.5, f: 5 },
+  saladPlain: { name: 'Side salad, lemon, no oil',           kcal: 20,  p: 1,  c: 4,  f: 0 },
   // Cyril's own logged values from the Food Scanner.
   famille:  { name: 'Famille sandwich',                      kcal: 850, p: 49, c: 73, f: 39 },
   guardian: { name: 'Mr. Guardian salad',                    kcal: 410, p: 14, c: 40, f: 21 },
@@ -38,7 +40,7 @@ const FOOD = {
   fattoush: { name: 'Fattoush, 1 bowl',                      kcal: 160, p: 3,  c: 18, f: 9 },
   hummus:   { name: 'Hummus, 3 tbsp',                        kcal: 180, p: 6,  c: 14, f: 11 },
   libBread: { name: 'Lebanese bread, half a loaf',           kcal: 110, p: 4,  c: 22, f: 1 },
-  baklava:  { name: 'Baklava, 2 pieces',                     kcal: 240, p: 4,  c: 30, f: 12 },
+  baklava1: { name: 'Baklava, 1 piece',                      kcal: 120, p: 2,  c: 15, f: 6 },
   carpaccio:{ name: 'Starter: beef carpaccio',               kcal: 250, p: 22, c: 3,  f: 17 },
   grillMain:{ name: 'Main: grilled fish or chicken + vegetables', kcal: 450, p: 48, c: 15, f: 20 },
   sorbet:   { name: 'Dessert: sorbet or a shared café gourmand', kcal: 200, p: 3, c: 30, f: 8 },
@@ -56,12 +58,13 @@ const FOOD = {
 };
 
 const TARGETS = {
-  training: { kcal: 1950, p: 130 },
-  rest:     { kcal: 1700, p: 130 },
+  // Maintenance 2,000 (Cyril's TDEE) minus 500 = ~1,500 weekly average.
+  training: { kcal: 1650, p: 115 },
+  rest:     { kcal: 1400, p: 115 },
   // Carter's rule for Matt's nights out: prioritise protein, don't chase the exact number.
-  event:    { kcal: 1950, p: 120 },
-  // One day at maintenance can't undo a week of deficit.
-  christmas:{ kcal: 2400, p: 120 },
+  event:    { kcal: 1650, p: 105 },
+  // Maintenance: one day there can't undo a week of deficit.
+  christmas:{ kcal: 2000, p: 105 },
 };
 
 // [time, label, [[foodKey, qty], ...], optional alternative order]
@@ -71,20 +74,19 @@ const DAYS = {
     meals: [
       ['7:00', 'Gym: Full body (45 min)', []],
       ['7:50', 'Coffee + post-workout', [['coffee', 1], ['biscuit', 2], ['bar', 2]]],
-      ['12:30', 'Lunch: the McDo order', [['dcheese', 1], ['fries', 1], ['tartare', 1], ['zero', 1]],
-        [['dcheese', 1], ['nuggets', 1], ['zero', 1]]],
+      ['12:30', 'Lunch: the McDo order', [['dcheese', 1], ['nuggets', 1], ['zero', 1]],
+        [['dcheese', 1], ['fries', 1], ['tartare', 1], ['zero', 1]]],
       ['20:00', 'Dinner', [['crispyXL', 1], ['salad', 1]]],
-      ['22:00', 'Evening', [['bar', 1]]],
     ],
   },
   sat: {
     tab: 'Saturday', type: 'training', title: 'Gym 9:00 + pizza night',
     meals: [
-      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 2]]],
+      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 1]]],
       ['9:00', 'Gym: Lower body + abs (45 min)', []],
       ['10:30', 'Post-workout', [['bar', 2]]],
       ['13:30', 'Lunch', [['crispyXL', 1], ['salad', 1]]],
-      ['20:30', 'Pizza night: half a medium', [['pizza', 4], ['zero', 1]]],
+      ['20:30', 'Pizza night: 3 slices', [['pizza', 3], ['zero', 1]]],
     ],
   },
   sun: {
@@ -93,7 +95,7 @@ const DAYS = {
       ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 2]]],
       ['10:00', 'Gym: Upper body (45 min)', []],
       ['11:30', 'Post-workout', [['bar', 2]]],
-      ['14:00', 'Lunch: chicken & allumettes', [['crispy', 1], ['allumettes', 1]]],
+      ['14:00', 'Lunch', [['crispy', 1], ['salad', 1]]],
       ['19:30', 'Dinner: the occasional KFC', [['tender', 3], ['zero', 1]]],
       ['21:30', 'Sunday night treat', [['chips', 1], ['magnum', 1]]],
     ],
@@ -101,10 +103,9 @@ const DAYS = {
   famille: {
     tab: 'Famille day', type: 'rest', title: 'Work day · Famille lunch (e.g. Mon & Thu)',
     meals: [
-      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
+      ['7:30', 'Coffee (no biscuit today, the sandwich is big)', [['coffee', 1]]],
       ['12:30', 'Lunch at work: Famille', [['famille', 1]]],
-      ['16:30', 'Snack', [['bar', 1]]],
-      ['20:00', 'Dinner: no fries tonight, the sandwich had the carbs', [['crispyXL', 1], ['salad', 1]]],
+      ['20:00', 'Dinner: no fries tonight, the sandwich had the carbs', [['crispyXL', 1], ['saladPlain', 1]]],
     ],
   },
   guardian: {
@@ -112,8 +113,7 @@ const DAYS = {
     meals: [
       ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
       ['12:30', 'Lunch at work: Mr. Guardian', [['guardian', 1]]],
-      ['16:30', 'Snack', [['bar', 1]]],
-      ['20:00', 'Dinner: the big one, the salad was light', [['crispy3', 1], ['allumettes', 1]]],
+      ['20:00', 'Dinner: the big one, the salad was light', [['crispy3', 1], ['allumettesHalf', 1]]],
       ['22:00', 'Evening', [['bar', 1]]],
     ],
   },
@@ -123,22 +123,21 @@ const DAYS = {
       ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
       ['13:00', 'Lunch: McDo, the nuggets order', [['dcheese', 1], ['nuggets', 1], ['zero', 1]]],
       ['16:30', 'Snack', [['bar', 1]]],
-      ['20:00', 'Dinner', [['crispy3', 1], ['allumettes', 1]]],
+      ['20:00', 'Dinner', [['crispyXL', 1], ['saladPlain', 1]]],
     ],
   },
   lebanese: {
     group: 'event', tab: 'Lebanese family dinner', type: 'event', title: 'Family dinner · mezze & grills',
     meals: [
       ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
-      ['12:30', 'Light lunch: save room for tonight', [['crispy', 1], ['salad', 1]]],
-      ['16:30', 'Snack', [['bar', 1]]],
-      ['20:30', 'Family dinner: your plate', [['taouk', 1], ['tabbouleh', 1], ['fattoush', 1], ['hummus', 1], ['libBread', 1], ['baklava', 1]]],
+      ['12:30', 'Light lunch: save room for tonight', [['crispy', 1], ['saladPlain', 1]]],
+      ['20:30', 'Family dinner: your plate', [['taouk', 1], ['tabbouleh', 1], ['fattoush', 1], ['hummus', 1], ['libBread', 1], ['baklava1', 1]]],
     ],
     note: 'Fill your plate in this order: grill and salads first, mezze second, bread last.',
     guide: {
       pick: ['Shish taouk or lahm meshwi: grilled = protein', 'Tabbouleh and fattoush: half your plate', 'Hummus: 3 tbsp, not the whole bowl'],
       easy: ['Toum: 1 tbsp ≈ 100 kcal', 'Bread: half a loaf, use it to scoop', 'Kafta: tasty, but about twice the fat of taouk'],
-      skip: ['Fried bites (rakakat, kebbeh, sambousek): 100-150 kcal each, they add up fast', 'Knefeh: ~450 kcal a slice. Take 2 baklava instead'],
+      skip: ['Fried bites (rakakat, kebbeh, sambousek): 100-150 kcal each, they add up fast', 'Knefeh: ~450 kcal a slice. Take 1 baklava (~120) instead'],
     },
   },
   corporate: {
@@ -146,13 +145,13 @@ const DAYS = {
     meals: [
       ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
       ['12:30', 'Lunch at work: Mr. Guardian', [['guardian', 1]]],
-      ['16:30', 'Protein before you go', [['bar', 2]]],
+      ['16:30', 'Protein before you go', [['bar', 1]]],
       ['20:30', 'The dinner', [['carpaccio', 1], ['grillMain', 1], ['sorbet', 1]]],
     ],
-    note: 'The bars at 16:30 mean you arrive not starving, so the bread basket is easy to ignore. The totals leave room for 2 glasses of wine (~200 kcal).',
+    note: 'The bar at 16:30 means you arrive not starving, so the bread basket is easy to ignore. Want 2 glasses of wine? Skip the dessert: it\'s the same ~200 kcal.',
     guide: {
       pick: ['Starter: carpaccio, salad or soup', 'Main: grilled fish, chicken or steak with vegetables', 'Dessert: sorbet, or share a café gourmand'],
-      easy: ['Wine: ~100 kcal a glass, 2 max', 'Steak-frites: ask for half fries, half salad'],
+      easy: ['Wine: ~100 kcal a glass. 2 glasses = no dessert', 'Steak-frites: ask for half fries, half salad'],
       skip: ['The bread basket and butter: 200-300 kcal before the starter arrives', 'Creamy pasta or risotto: 900+ kcal and low in protein'],
     },
   },
@@ -160,13 +159,13 @@ const DAYS = {
     group: 'event', tab: 'Christmas', type: 'christmas', title: 'Christmas dinner · a maintenance day',
     meals: [
       ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
-      ['13:00', 'Light lunch', [['crispy', 1], ['salad', 1]]],
-      ['20:30', 'Christmas dinner', [['xmasStart', 1], ['turkey', 1], ['hashweh', 1], ['roastVeg', 1], ['buche', 1], ['wine', 1], ['chocs', 1]]],
+      ['13:00', 'Light lunch', [['crispy', 1], ['saladPlain', 1]]],
+      ['20:30', 'Christmas dinner', [['xmasStart', 1], ['turkey', 1], ['hashweh', 1], ['buche', 1], ['wine', 1]]],
     ],
-    note: 'Christmas is a maintenance day, not a deficit day. One day at ~2,400 can\'t undo a week. Back to the normal plan the next morning, no "detox".',
+    note: 'Christmas is a maintenance day (2,000, your maintenance), not a deficit day. One day at maintenance can\'t undo a week. Back to the normal plan the next morning, no "detox".',
     guide: {
       pick: ['Turkey: as much white meat as you like', 'Hashweh rice: one normal portion', 'Bûche: one slice, enjoy it'],
-      easy: ['Starters: a few bites, not a meal', 'Wine or champagne: 2 glasses'],
+      easy: ['Starters: a few bites, not a meal', 'Wine or champagne: 2 glasses', 'Roast potatoes: have them OR the hashweh, not both'],
       skip: ['A second full plate of everything', 'Grazing on the leftover chocolates all night'],
     },
   },
@@ -175,14 +174,14 @@ const DAYS = {
     meals: [
       ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 2]]],
       ['9:00', 'Gym (45 min)', []],
-      ['11:30', 'Brunch', [['eggs', 1], ['toast', 1], ['pancake', 1], ['oj', 1]]],
-      ['16:30', 'Snack', [['bar', 2]]],
-      ['20:00', 'Dinner', [['crispy', 1], ['salad', 1]]],
+      ['11:30', 'Brunch', [['eggs', 1], ['toast', 1], ['pancake', 1]]],
+      ['16:30', 'Snack', [['bar', 1]]],
+      ['20:00', 'Dinner', [['crispy', 1], ['saladPlain', 1]]],
     ],
     note: 'Brunch replaces breakfast and lunch. Have it after the gym and it doubles as your post-workout meal. If it lands on a Saturday, pizza night moves to another evening that week.',
     guide: {
       pick: ['Eggs any way + smoked salmon or ham', 'Sourdough toast with avocado', '1 pancake for the sweet side'],
-      easy: ['Fresh juice: ~110 kcal a glass, 1 is fine', 'Bacon: 2 strips ≈ 90 kcal'],
+      easy: ['Fresh juice: ~110 kcal. Have it instead of the pancake', 'Bacon: 2 strips ≈ 90 kcal'],
       skip: ['Pancake stacks with Nutella: 800+ kcal', 'The bottomless pastry basket'],
     },
   },
@@ -203,13 +202,13 @@ const FAVOURITES = [
     icon: Sandwich, name: 'Famille sandwich', when: 'Work lunch, about 2 days a week',
     order: 'Your usual Famille sandwich',
     numbers: '850 kcal · 49 g protein (your logged numbers)',
-    skip: 'Fries at dinner that day. The sandwich already covers your carbs, so dinner is chicken + salad.',
+    skip: 'Fries at dinner and the morning biscuit that day. The sandwich is 850 kcal on its own, so dinner is chicken + salad.',
   },
   {
     icon: Salad, name: 'Mr. Guardian salad', when: 'Work lunch, the other work days',
     order: 'Your usual Mr. Guardian salad',
     numbers: '410 kcal · 14 g protein (your logged numbers)',
-    skip: 'Treating it as a protein meal: it isn\'t. That\'s why dinner that day is the big one, 300 g chicken + allumettes.',
+    skip: 'Treating it as a protein meal: it isn\'t. That\'s why dinner that day is the big one, 300 g chicken + 125 g allumettes.',
   },
   {
     icon: Hamburger, name: "McDonald's", when: 'Lunch on a gym day (Wednesday)',
@@ -219,8 +218,8 @@ const FAVOURITES = [
   },
   {
     icon: Pizza, name: 'Pepperoni pizza', when: 'Saturday night, after training',
-    order: 'Half a medium (4 slices), thin crust if they have it, Coke Zero',
-    numbers: '≈ 920 kcal · 40 g protein',
+    order: '3 slices of a medium, thin crust if they have it, Coke Zero',
+    numbers: '≈ 690 kcal · 30 g protein',
     skip: 'The whole pizza, garlic bread on the side. Pepperoni beats 4 fromages: similar calories, a bit more protein.',
   },
   {
@@ -242,9 +241,9 @@ const FAVOURITES = [
     skip: 'Deep frying. Same crunch, about a third of the fat of takeaway fried chicken.',
   },
   {
-    icon: CookingPot, name: 'Oven allumettes', when: 'With chicken on Mr. Guardian days and Sundays',
-    order: '250 g in the oven, no extra oil. Same oven as the chicken, so they cook together',
-    numbers: '≈ 343 kcal · 55 g carbs',
+    icon: CookingPot, name: 'Oven allumettes', when: 'With chicken on Mr. Guardian days',
+    order: '125 g (half your usual 250 g) in the oven, no extra oil. Same oven as the chicken, so they cook together',
+    numbers: '125 g ≈ 172 kcal  |  250 g ≈ 343 kcal',
     skip: 'Allumettes on a Famille day or a McDo day: you\'ve already had your carbs (or fries) at lunch.',
   },
   {
@@ -491,11 +490,11 @@ const COMPARE = [
     you: (
       <>
         <Flow steps={[
-          { label: 'You burn', value: '~2,400', sub: 'steps + gym' },
-          { label: 'Minus', value: '~600', sub: 'moderate' },
-          { label: 'You eat', value: '~1,800', sub: 'weekly avg', tone: 'amber' },
+          { label: 'Your TDEE', value: '2,000', sub: 'maintenance' },
+          { label: 'Minus', value: '500', sub: 'like Matt' },
+          { label: 'You eat', value: '~1,500', sub: 'weekly avg', tone: 'amber' },
         ]} />
-        <Note>Protein 130 g. Matt's 170 g looks bigger, but he's ~86 kg: you're both at <strong className="text-gray-900">~2 g per kg</strong>.</Note>
+        <Note>Exactly Matt's method: maintenance minus 500. Your protein is 115 g vs his 170 g because you're ~17 kg lighter and eat 1,000 kcal less.</Note>
       </>
     ),
   },
@@ -506,13 +505,13 @@ const COMPARE = [
       <>
         <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2.5">Your Saturday</p>
         <MiniTimeline items={[
-          ['7:30', 'Coffee + 2 digestives = your pre-workout carbs', true],
+          ['7:30', 'Coffee + a digestive = your pre-workout carbs', true],
           ['9:00', 'Gym, 45 min', true],
           ['10:30', '2 protein bars'],
-          ['13:30', 'Crispy chicken + salad'],
-          ['20:30', 'Pizza night, half a medium', true],
+          ['13:30', 'Crispy chicken (250 g) + salad'],
+          ['20:30', 'Pizza night, 3 slices', true],
         ]} />
-        <Note>Matt's rice cakes + honey → your coffee + digestives. Same job: quick sugar before training.</Note>
+        <Note>Matt's rice cakes + honey → your coffee + digestive. Same job: quick sugar before training.</Note>
       </>
     ),
   },
@@ -660,7 +659,7 @@ export default function LeanPlanPage() {
       {/* Hero */}
       <div className="bg-gray-950 text-white rounded-2xl p-6 sm:p-9 overflow-hidden relative">
         <div className="absolute -right-16 -top-16 w-64 h-64 bg-amber-500/20 rounded-full blur-3xl pointer-events-none" />
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400 mb-3">Your lean plan · ~100 days</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400 mb-3">Your lean plan · ~15 weeks</p>
         <h1 className="text-3xl sm:text-5xl font-bold leading-tight tracking-tight">
           Lean, without giving up <span className="italic font-normal text-gray-400">the food you love.</span>
         </h1>
@@ -672,8 +671,8 @@ export default function LeanPlanPage() {
           {[
             ['Now', '69 kg'],
             ['Goal', '62-64 kg · 12%'],
-            ['Pace', '~0.5 kg / week'],
-            ['Timeline', '~14 weeks'],
+            ['Pace', '~0.45 kg / week'],
+            ['Timeline', '~15 weeks'],
           ].map(([k, v]) => (
             <div key={k} className="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5">
               <p className="text-[9px] font-bold uppercase tracking-wider text-gray-500">{k}</p>
@@ -696,17 +695,16 @@ export default function LeanPlanPage() {
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5 flex gap-3">
           <Info size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
           <p className="text-sm text-amber-900 leading-relaxed">
-            <strong>Your 2,000 is almost certainly your sedentary maintenance.</strong> At 177 cm and 69 kg that's what the
-            calculator gives with no activity. You walk 10k steps and lift 3 times a week, so you really burn around
-            <strong> 2,300-2,500</strong>. Doing "2,000 minus 500" would put you ~900 under: the crash diet the video warns
-            against. So the plan applies Matt's −500 to what you actually burn, and Step 8 corrects it within 2 weeks if it's off.
+            <strong>Your maintenance: 2,000 kcal</strong> (your TDEE). Carter's rule, exactly as he did it for Matt:
+            <strong> minus 500</strong>, so you eat <strong>~1,500 a day on average</strong>. If the scale drops faster than
+            0.8 kg a week, it means you burn more than 2,000, and Step 8 adds food back.
           </p>
         </div>
         <div className="mb-5">
           <Flow steps={[
-            { label: 'You burn', value: '~2,400', sub: '10k steps + gym' },
-            { label: 'You eat', value: '~1,800', sub: 'weekly average', tone: 'amber' },
-            { label: 'You lose', value: '~0.5 kg', sub: 'per week', tone: 'green' },
+            { label: 'You burn', value: '2,000', sub: 'your TDEE' },
+            { label: 'You eat', value: '~1,500', sub: 'weekly average', tone: 'amber' },
+            { label: 'You lose', value: '~0.45 kg', sub: 'per week', tone: 'green' },
           ]} />
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
@@ -733,10 +731,10 @@ export default function LeanPlanPage() {
           ))}
         </div>
         <ul className="mt-5 space-y-2 text-sm text-gray-600">
-          <li><strong className="text-gray-900">Only 2 numbers to hit: calories and protein.</strong> Carbs and fat land wherever your food puts them. Just keep fat above ~50 g for your hormones.</li>
-          <li><strong className="text-gray-900">Protein ~130 g every day</strong> (1.9 g per kg, in line with Matt's 0.9 g per pound): it keeps your muscle while the fat comes off. Chicken and your protein bars carry it.</li>
+          <li><strong className="text-gray-900">Only 2 numbers to hit: calories and protein.</strong> Carbs and fat land wherever your food puts them. Just keep fat above ~45 g for your hormones.</li>
+          <li><strong className="text-gray-900">Protein ~115 g every day</strong> (about 1.7 g per kg): enough to keep your muscle while the fat comes off. Chicken and your protein bars carry it.</li>
           <li><strong className="text-gray-900">More food on gym days</strong>: it fuels the session, like Matt's pre-workout carbs.</li>
-          <li>Weekly average ≈ <strong className="text-gray-900">1,800 kcal/day</strong>.</li>
+          <li>Weekly average ≈ <strong className="text-gray-900">1,500 kcal/day</strong>.</li>
         </ul>
       </Card>
 
@@ -842,7 +840,7 @@ export default function LeanPlanPage() {
               ...day.guide.skip.map((t) => ['no', t]),
             ]} />
             <p className="text-[11px] text-gray-400 mt-3">
-              ✓ go for it · ○ go easy · ✗ skip. On occasions, ~120 g protein is enough: Carter's rule for Matt's nights out was "prioritise protein, don't stress the exact number".
+              ✓ go for it · ○ go easy · ✗ skip. On occasions, ~105 g protein is enough: Carter's rule for Matt's nights out was "prioritise protein, don't stress the exact number".
             </p>
           </div>
         )}
@@ -884,7 +882,7 @@ export default function LeanPlanPage() {
             ['It\'s planned, not a cheat.', '1 small bag of chips + 1 mini Magnum ≈ 300 kcal, already counted in your Sunday.'],
             ['Buy single-serve packs only.', 'The family bag is how 300 kcal turns into 900.'],
             ['Bowl, sofa, no bag in your lap.', 'Pour it, put the rest away, then sit down.'],
-            ['Protein first.', 'By the treat you\'ve had ~125 g of protein, so you\'re not starving for it.'],
+            ['Protein first.', 'By the treat you\'ve had ~120 g of protein, so you\'re not starving for it.'],
             ['If it goes over, nothing happens.', 'No guilt, no "Monday reset". Monday is a normal rest day.'],
           ].map(([k, v], i) => (
             <li key={k} className="flex gap-3">
@@ -936,8 +934,8 @@ export default function LeanPlanPage() {
         </ul>
         <div className="grid sm:grid-cols-3 gap-2 text-sm">
           <div className="bg-emerald-50 rounded-xl p-3"><p className="font-bold text-emerald-900">−0.4 to −0.7 kg/week</p><p className="text-xs text-emerald-800/80 mt-1">Perfect. Change nothing.</p></div>
-          <div className="bg-amber-50 rounded-xl p-3"><p className="font-bold text-amber-900">Less than −0.3 for 2 weeks</p><p className="text-xs text-amber-800/80 mt-1">Drop ~150 kcal on work days: 125 g of allumettes instead of 250, or skip the afternoon bar.</p></div>
-          <div className="bg-rose-50 rounded-xl p-3"><p className="font-bold text-rose-900">Faster than −0.8 kg/week</p><p className="text-xs text-rose-800/80 mt-1">Add 150 kcal. Losing too fast costs muscle.</p></div>
+          <div className="bg-amber-50 rounded-xl p-3"><p className="font-bold text-amber-900">Less than −0.3 for 2 weeks</p><p className="text-xs text-amber-800/80 mt-1">Add the optional 20 min zone 2 walks (Step 6) before eating less. You're already at 1,500.</p></div>
+          <div className="bg-rose-50 rounded-xl p-3"><p className="font-bold text-rose-900">Faster than −0.8 kg/week</p><p className="text-xs text-rose-800/80 mt-1">You burn more than 2,000. Add 150-300 kcal: allumettes back to 250 g, a 4th pizza slice. Losing too fast costs muscle.</p></div>
         </div>
       </Card>
 
