@@ -32,11 +32,36 @@ const FOOD = {
   chips:    { name: 'Chips, small bag (~27 g)',              kcal: 145, p: 2,  c: 14, f: 9 },
   magnum:   { name: 'Mini Magnum',                           kcal: 160, p: 2,  c: 15, f: 10 },
   zero:     { name: 'Coke Zero',                             kcal: 0,   p: 0,  c: 0,  f: 0 },
+  // Occasions (restaurant / home-cooked portions, rougher estimates)
+  taouk:    { name: 'Shish taouk, 200 g',                    kcal: 320, p: 52, c: 4,  f: 11 },
+  tabbouleh:{ name: 'Tabbouleh, 1 bowl',                     kcal: 180, p: 3,  c: 15, f: 12 },
+  fattoush: { name: 'Fattoush, 1 bowl',                      kcal: 160, p: 3,  c: 18, f: 9 },
+  hummus:   { name: 'Hummus, 3 tbsp',                        kcal: 180, p: 6,  c: 14, f: 11 },
+  libBread: { name: 'Lebanese bread, half a loaf',           kcal: 110, p: 4,  c: 22, f: 1 },
+  baklava:  { name: 'Baklava, 2 pieces',                     kcal: 240, p: 4,  c: 30, f: 12 },
+  carpaccio:{ name: 'Starter: beef carpaccio',               kcal: 250, p: 22, c: 3,  f: 17 },
+  grillMain:{ name: 'Main: grilled fish or chicken + vegetables', kcal: 450, p: 48, c: 15, f: 20 },
+  sorbet:   { name: 'Dessert: sorbet or a shared café gourmand', kcal: 200, p: 3, c: 30, f: 8 },
+  xmasStart:{ name: 'Starters: smoked salmon + a few mezze', kcal: 300, p: 14, c: 20, f: 18 },
+  turkey:   { name: 'Turkey, white meat 200 g',              kcal: 300, p: 58, c: 0,  f: 7 },
+  hashweh:  { name: 'Hashweh rice, 150 g',                   kcal: 330, p: 11, c: 40, f: 14 },
+  roastVeg: { name: 'Roast potatoes & vegetables, 150 g',    kcal: 180, p: 3,  c: 25, f: 8 },
+  buche:    { name: 'Bûche de Noël, 1 slice',                kcal: 350, p: 4,  c: 40, f: 19 },
+  wine:     { name: 'Wine or champagne, 2 glasses',          kcal: 200, p: 0,  c: 6,  f: 0 },
+  chocs:    { name: '2 chocolates',                          kcal: 100, p: 1,  c: 10, f: 6 },
+  eggs:     { name: '3 scrambled eggs + 50 g smoked salmon', kcal: 350, p: 30, c: 2,  f: 25 },
+  toast:    { name: 'Sourdough toast + half an avocado',     kcal: 265, p: 6,  c: 35, f: 11 },
+  pancake:  { name: '1 pancake + maple syrup',               kcal: 200, p: 4,  c: 32, f: 6 },
+  oj:       { name: 'Fresh orange juice (25 cl)',            kcal: 110, p: 2,  c: 26, f: 0 },
 };
 
 const TARGETS = {
   training: { kcal: 1950, p: 130 },
   rest:     { kcal: 1700, p: 130 },
+  // Carter's rule for Matt's nights out: prioritise protein, don't chase the exact number.
+  event:    { kcal: 1950, p: 120 },
+  // One day at maintenance can't undo a week of deficit.
+  christmas:{ kcal: 2400, p: 120 },
 };
 
 // [time, label, [[foodKey, qty], ...], optional alternative order]
@@ -91,6 +116,75 @@ const DAYS = {
       ['20:00', 'Dinner: the big one, the salad was light', [['crispy3', 1], ['allumettes', 1]]],
       ['22:00', 'Evening', [['bar', 1]]],
     ],
+  },
+  restHome: {
+    tab: 'Rest day', type: 'rest', title: 'Day off at home (no work, no gym)',
+    meals: [
+      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
+      ['13:00', 'Lunch: McDo, the nuggets order', [['dcheese', 1], ['nuggets', 1], ['zero', 1]]],
+      ['16:30', 'Snack', [['bar', 1]]],
+      ['20:00', 'Dinner', [['crispy3', 1], ['allumettes', 1]]],
+    ],
+  },
+  lebanese: {
+    group: 'event', tab: 'Lebanese family dinner', type: 'event', title: 'Family dinner · mezze & grills',
+    meals: [
+      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
+      ['12:30', 'Light lunch: save room for tonight', [['crispy', 1], ['salad', 1]]],
+      ['16:30', 'Snack', [['bar', 1]]],
+      ['20:30', 'Family dinner: your plate', [['taouk', 1], ['tabbouleh', 1], ['fattoush', 1], ['hummus', 1], ['libBread', 1], ['baklava', 1]]],
+    ],
+    note: 'Fill your plate in this order: grill and salads first, mezze second, bread last.',
+    guide: {
+      pick: ['Shish taouk or lahm meshwi: grilled = protein', 'Tabbouleh and fattoush: half your plate', 'Hummus: 3 tbsp, not the whole bowl'],
+      easy: ['Toum: 1 tbsp ≈ 100 kcal', 'Bread: half a loaf, use it to scoop', 'Kafta: tasty, but about twice the fat of taouk'],
+      skip: ['Fried bites (rakakat, kebbeh, sambousek): 100-150 kcal each, they add up fast', 'Knefeh: ~450 kcal a slice. Take 2 baklava instead'],
+    },
+  },
+  corporate: {
+    group: 'event', tab: 'Corporate dinner', type: 'event', title: 'Work dinner at a restaurant',
+    meals: [
+      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
+      ['12:30', 'Lunch at work: Mr. Guardian', [['guardian', 1]]],
+      ['16:30', 'Protein before you go', [['bar', 2]]],
+      ['20:30', 'The dinner', [['carpaccio', 1], ['grillMain', 1], ['sorbet', 1]]],
+    ],
+    note: 'The bars at 16:30 mean you arrive not starving, so the bread basket is easy to ignore. The totals leave room for 2 glasses of wine (~200 kcal).',
+    guide: {
+      pick: ['Starter: carpaccio, salad or soup', 'Main: grilled fish, chicken or steak with vegetables', 'Dessert: sorbet, or share a café gourmand'],
+      easy: ['Wine: ~100 kcal a glass, 2 max', 'Steak-frites: ask for half fries, half salad'],
+      skip: ['The bread basket and butter: 200-300 kcal before the starter arrives', 'Creamy pasta or risotto: 900+ kcal and low in protein'],
+    },
+  },
+  christmas: {
+    group: 'event', tab: 'Christmas', type: 'christmas', title: 'Christmas dinner · a maintenance day',
+    meals: [
+      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
+      ['13:00', 'Light lunch', [['crispy', 1], ['salad', 1]]],
+      ['20:30', 'Christmas dinner', [['xmasStart', 1], ['turkey', 1], ['hashweh', 1], ['roastVeg', 1], ['buche', 1], ['wine', 1], ['chocs', 1]]],
+    ],
+    note: 'Christmas is a maintenance day, not a deficit day. One day at ~2,400 can\'t undo a week. Back to the normal plan the next morning, no "detox".',
+    guide: {
+      pick: ['Turkey: as much white meat as you like', 'Hashweh rice: one normal portion', 'Bûche: one slice, enjoy it'],
+      easy: ['Starters: a few bites, not a meal', 'Wine or champagne: 2 glasses'],
+      skip: ['A second full plate of everything', 'Grazing on the leftover chocolates all night'],
+    },
+  },
+  brunch: {
+    group: 'event', tab: 'Brunch', type: 'event', title: 'Weekend brunch, after the gym',
+    meals: [
+      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 2]]],
+      ['9:00', 'Gym (45 min)', []],
+      ['11:30', 'Brunch', [['eggs', 1], ['toast', 1], ['pancake', 1], ['oj', 1]]],
+      ['16:30', 'Snack', [['bar', 2]]],
+      ['20:00', 'Dinner', [['crispy', 1], ['salad', 1]]],
+    ],
+    note: 'Brunch replaces breakfast and lunch. Have it after the gym and it doubles as your post-workout meal. If it lands on a Saturday, pizza night moves to another evening that week.',
+    guide: {
+      pick: ['Eggs any way + smoked salmon or ham', 'Sourdough toast with avocado', '1 pancake for the sweet side'],
+      easy: ['Fresh juice: ~110 kcal a glass, 1 is fine', 'Bacon: 2 strips ≈ 90 kcal'],
+      skip: ['Pancake stacks with Nutella: 800+ kcal', 'The bottomless pastry basket'],
+    },
   },
 };
 
@@ -681,17 +775,32 @@ export default function LeanPlanPage() {
       {/* 3. Sample days */}
       <Card>
         <SectionTitle step={3} icon={Utensils} title="A day of eating"
-          sub="Matt's plan had a set daily structure with options at every meal. Here's yours, with totals that actually add up." />
-        <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden mb-4">
-          {Object.entries(DAYS).map(([key, d]) => (
-            <button key={key} onClick={() => setDayTab(key)}
-              className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-all ${
-                dayTab === key ? 'bg-gray-900 text-white shadow-md' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}>
-              {d.tab}
-            </button>
+          sub="Matt's plan had a set daily structure, plus game plans for eating out. Here are yours, with totals that actually add up." />
+        <div className="space-y-3 mb-4">
+          {[['week', 'Your week'], ['event', 'Occasions']].map(([group, label]) => (
+            <div key={group}>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">{label}</p>
+              <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {Object.entries(DAYS).filter(([, d]) => (d.group || 'week') === group).map(([key, d]) => (
+                  <button key={key} onClick={() => setDayTab(key)}
+                    className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-all ${
+                      dayTab === key
+                        ? (group === 'event' ? 'bg-amber-500 text-white shadow-md' : 'bg-gray-900 text-white shadow-md')
+                        : (group === 'event' ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-gray-50 text-gray-500 hover:bg-gray-100')}`}>
+                    {d.tab}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
         <p className="text-sm font-bold text-gray-900 mb-3">{day.title}</p>
+        {day.note && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3 flex gap-2.5">
+            <Info size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-amber-900 leading-relaxed">{day.note}</p>
+          </div>
+        )}
         <ol className="space-y-2 mb-4">
           {day.meals.map(([time, label, items, alt]) => {
             const t = totals([[time, label, items]]);
@@ -724,6 +833,19 @@ export default function LeanPlanPage() {
           })}
         </ol>
         <MacroRow t={dayTotals} target={TARGETS[day.type]} />
+        {day.guide && (
+          <div className="mt-4 border border-gray-100 rounded-xl p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-3">What to pick</p>
+            <Ticks items={[
+              ...day.guide.pick.map((t) => ['yes', t]),
+              ...day.guide.easy.map((t) => ['maybe', t]),
+              ...day.guide.skip.map((t) => ['no', t]),
+            ]} />
+            <p className="text-[11px] text-gray-400 mt-3">
+              ✓ go for it · ○ go easy · ✗ skip. On occasions, ~120 g protein is enough: Carter's rule for Matt's nights out was "prioritise protein, don't stress the exact number".
+            </p>
+          </div>
+        )}
       </Card>
 
       {/* 4. Favourites */}
