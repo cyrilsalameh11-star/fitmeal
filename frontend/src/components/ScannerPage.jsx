@@ -5,6 +5,8 @@ import { logMealToday } from './CalorieBar';
 import ParticleCanvas from './ParticleCanvas';
 
 const HISTORY_KEY = 'fitmeal_scan_history';
+// Keep the last 200 scans (each entry is ~200 bytes, so ~40 KB of localStorage).
+const HISTORY_LIMIT = 200;
 
 function saveToHistory(result) {
   try {
@@ -21,7 +23,7 @@ function saveToHistory(result) {
     };
     // Deduplicate: remove any existing entry with same dish + calories
     const deduped = prev.filter(p => !(p.dish === entry.dish && p.calories === entry.calories));
-    localStorage.setItem(HISTORY_KEY, JSON.stringify([entry, ...deduped].slice(0, 100)));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([entry, ...deduped].slice(0, HISTORY_LIMIT)));
   } catch {}
 }
 

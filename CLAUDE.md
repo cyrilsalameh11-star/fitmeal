@@ -203,3 +203,12 @@ npx @claude-flow/cli@latest doctor --fix
 - The page is `React.lazy`-loaded, so other users never download it. Keep it lazy; don't import it statically.
 - Any future personal feature for Cyril follows the same rule: owner-only, behind `isOwner`.
 - Plan content preferences: no skyr / yogurt, protein comes from protein bars (15 g protein, ~150 kcal); every gym exercise shows a picture (free-exercise-db start/end frames), never a name alone.
+
+## Project-specific: Food Scanner history keeps the last 200 scans
+
+The Food Scanner "History" panel keeps the **last 200** logged items (raised from 100 on 2026-12-15 at Cyril's request).
+
+- Where: `frontend/src/components/ScannerPage.jsx`, constant `HISTORY_LIMIT = 200`, applied in `saveToHistory()` as `[entry, ...deduped].slice(0, HISTORY_LIMIT)`. `HistoryPanel` renders the whole stored list (no second cap), with search and per-item delete.
+- Storage: browser `localStorage` key `fitmeal_scan_history`, newest first, deduplicated on dish + calories. It lives on the device only (no server copy), so it is per phone/browser and is lost if site data is cleared.
+- Size: ~200 bytes per entry, so 200 entries is ~40 KB, far below the ~5 MB localStorage limit.
+- To change the cap, edit `HISTORY_LIMIT` only. Raising it never brings back entries that an older, smaller cap already trimmed: the list grows from what is stored now.
