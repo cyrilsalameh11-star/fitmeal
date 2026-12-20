@@ -110,7 +110,7 @@ export default function WeeklyAveragesCard() {
       </div>
 
       <p className="mt-4 text-[11px] text-gray-400 leading-relaxed">
-        Tracking starts with the week of 21 Dec. Calories and protein come from Weekly Calories.
+        Tracking starts with the week of 14 Dec. Calories and protein come from Weekly Calories.
         Steps use each day&apos;s last count of the evening, so a day joins the average once it is over;
         today&apos;s running count shows as &quot;so far&quot;. Averages only count days with a value
         (&quot;5 d&quot; when the week is not complete).

@@ -9,9 +9,9 @@ export const HISTORY_KEY = 'fitmeal_weekly_history';
 
 export const DAY_ORDER = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
-// Weekly tracking starts with the week of 21 Dec 2026 (Cyril's choice): earlier weeks only
+// Weekly tracking starts with the week of 14 Dec 2026 (Cyril's choice): earlier weeks only
 // held partial data, so they are removed from the history and never listed.
-export const FIRST_WEEK = '2026-12-21';
+export const FIRST_WEEK = '2026-12-14';
 
 // Local-time YYYY-MM-DD (no UTC drift).
 export function isoDate(d) {
