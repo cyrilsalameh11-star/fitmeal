@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Flame, X, Trash2, Utensils } from 'lucide-react';
-import { readCurrentWeek, writeCurrentWeek } from './weeklyLog';
+import { readCurrentWeek, writeCurrentWeek, restoreFromServer } from './weeklyLog';
 
 const DAY_KEYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const SHORT_DAYS   = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -47,6 +47,8 @@ export default function CalorieBar() {
 
   useEffect(() => {
     const sync = () => { setState(readState()); setSelDate(getSelectedDate()); };
+    // The calorie bar is on every page, so this is where the server backup is pulled once.
+    restoreFromServer();
     window.addEventListener('storage', sync);
     window.addEventListener('fitmeal-day-change', sync);
     const interval = setInterval(sync, 2000);

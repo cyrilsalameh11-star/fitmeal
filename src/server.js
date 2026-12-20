@@ -356,7 +356,7 @@ if (supabaseUrl && supabaseKey) {
       };
       const axios = require('axios');
       await axios.post(`${supabaseUrl}/rest/v1/rpc/exec_sql`,
-        { sql: 'ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login timestamptz DEFAULT now(); ALTER TABLE users ADD COLUMN IF NOT EXISTS email text; ALTER TABLE map_pins ADD COLUMN IF NOT EXISTS emoji text; CREATE TABLE IF NOT EXISTS shared_runs (id uuid DEFAULT gen_random_uuid() PRIMARY KEY, created_at timestamptz DEFAULT now(), name text, "user" text, distance text, time text, elevation text, city text, link text); CREATE TABLE IF NOT EXISTS news_cache (id integer PRIMARY KEY, articles jsonb, updated_at timestamptz DEFAULT now()); CREATE TABLE IF NOT EXISTS scan_stats (date DATE PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0);' },
+        { sql: 'ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login timestamptz DEFAULT now(); ALTER TABLE users ADD COLUMN IF NOT EXISTS email text; ALTER TABLE map_pins ADD COLUMN IF NOT EXISTS emoji text; CREATE TABLE IF NOT EXISTS shared_runs (id uuid DEFAULT gen_random_uuid() PRIMARY KEY, created_at timestamptz DEFAULT now(), name text, "user" text, distance text, time text, elevation text, city text, link text); CREATE TABLE IF NOT EXISTS news_cache (id integer PRIMARY KEY, articles jsonb, updated_at timestamptz DEFAULT now()); CREATE TABLE IF NOT EXISTS scan_stats (date DATE PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS weekly_log (email text NOT NULL, week_start date NOT NULL, data jsonb NOT NULL, updated_at bigint NOT NULL DEFAULT 0, PRIMARY KEY (email, week_start));' },
         { headers }
       ).catch(() => { }); // silently ignore if rpc not available
     } catch (e) { /* ignore */ }
@@ -600,6 +600,58 @@ app.get('/api/steps/history', async (req, res) => {
     if (error) throw error;
     res.json({ days: (data || []).map((r) => ({ date: r.date, steps: r.steps || 0 })) });
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Weekly calorie log backup ────────────────────────────────────────────────
+// GET /api/weekly?email=...                              → { available, weeks: { 'YYYY-MM-DD': {...} } }
+// PUT /api/weekly { email, weekStart, data, updatedAt }  → { ok, saved }
+// The Weekly Calories log lives in the browser; this keeps a copy per user and week so it can
+// be restored. The newest copy wins: a write older than the stored one is ignored.
+// Needs the weekly_log table (created at startup when exec_sql is available, see above).
+app.get('/api/weekly', async (req, res) => {
+  const email = String(req.query.email || '').toLowerCase().trim();
+  if (!email.includes('@')) return res.status(400).json({ error: 'email is required' });
+  if (!supabase) return res.json({ available: false, weeks: {} });
+  try {
+    const { data, error } = await supabase
+      .from('weekly_log')
+      .select('week_start, data, updated_at')
+      .eq('email', email)
+      .order('week_start', { ascending: true })
+      .limit(200);
+    if (error) return res.json({ available: false, weeks: {} }); // table not created yet
+    const weeks = {};
+    for (const r of data || []) weeks[r.week_start] = { ...r.data, updatedAt: Number(r.updated_at) || 0 };
+    res.json({ available: true, weeks });
+  } catch { res.json({ available: false, weeks: {} }); }
+});
+
+app.put('/api/weekly', async (req, res) => {
+  const { email: rawEmail, weekStart, data, updatedAt } = req.body || {};
+  const email = String(rawEmail || '').toLowerCase().trim();
+  const stamp = Number(updatedAt) || 0;
+  if (!email.includes('@') || !/^\d{4}-\d{2}-\d{2}$/.test(String(weekStart)) || !data || typeof data !== 'object' || typeof data.days !== 'object') {
+    return res.status(400).json({ error: 'email, weekStart (YYYY-MM-DD) and data.days are required' });
+  }
+  if (JSON.stringify(data).length > 200000) return res.status(413).json({ error: 'week too large' });
+  if (!supabase) return res.json({ ok: false, saved: false });
+  try {
+    const { data: existing, error: readError } = await supabase
+      .from('weekly_log')
+      .select('updated_at')
+      .eq('email', email)
+      .eq('week_start', weekStart)
+      .maybeSingle();
+    if (readError) return res.json({ ok: false, saved: false });
+    if (existing && Number(existing.updated_at) >= stamp) return res.json({ ok: true, saved: false });
+    const { updatedAt: _ignored, ...clean } = data;
+    const { error } = await supabase.from('weekly_log').upsert(
+      { email, week_start: weekStart, data: clean, updated_at: stamp },
+      { onConflict: 'email,week_start' }
+    );
+    if (error) return res.json({ ok: false, saved: false });
+    res.json({ ok: true, saved: true });
+  } catch { res.json({ ok: false, saved: false }); }
 });
 
 // GET /api/debug — check Supabase connection (no auth needed, safe info only)

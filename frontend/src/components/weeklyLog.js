@@ -63,11 +63,15 @@ function trimDays(days = {}) {
   return out;
 }
 
-export function saveHistoryWeek(weekStart, entry) {
+// `edited` marks a change made by the user: it gets a fresh `updatedAt` and is backed up to the
+// server. Automatic writes (a new empty week, archiving) keep their stamp, so an empty week
+// created on another device can never overwrite real numbers saved on the server.
+export function saveHistoryWeek(weekStart, entry, { edited = true } = {}) {
   if (weekStart < FIRST_WEEK) return;
   const history = loadHistory();
-  history[weekStart] = { dailyTarget: entry.dailyTarget ?? '', days: trimDays(entry.days) };
+  history[weekStart] = { dailyTarget: entry.dailyTarget ?? '', days: trimDays(entry.days), updatedAt: edited ? Date.now() : (entry.updatedAt ?? 0) };
   try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* storage full: the current week still saves */ }
+  if (edited) queueSync(weekStart, history[weekStart]);
 }
 
 // The current week, rolled over if a new week has begun since it was last opened. Data saved
@@ -78,22 +82,115 @@ export function readCurrentWeek() {
   const monday = mondayOf();
   if (!state.weekStart) {
     const next = { ...state, weekStart: monday, days: state.days || emptyDays() };
-    writeCurrentWeek(next);
+    writeCurrentWeek(next, { edited: false });
     return next;
   }
   if (state.weekStart < monday) {
-    saveHistoryWeek(state.weekStart, state);
-    const next = { dailyTarget: state.dailyTarget ?? '', weekStart: monday, days: emptyDays() };
-    writeCurrentWeek(next);
+    saveHistoryWeek(state.weekStart, state, { edited: false });
+    const next = { dailyTarget: state.dailyTarget ?? '', weekStart: monday, days: emptyDays(), updatedAt: 0 };
+    writeCurrentWeek(next, { edited: false });
     return next;
   }
   return state;
 }
 
-export function writeCurrentWeek(state) {
-  const withWeek = { ...state, weekStart: state.weekStart || mondayOf() };
+export function writeCurrentWeek(state, { edited = true } = {}) {
+  const withWeek = { ...state, weekStart: state.weekStart || mondayOf(), updatedAt: edited ? Date.now() : (state.updatedAt ?? 0) };
   localStorage.setItem(WEEKLY_KEY, JSON.stringify(withWeek));
-  saveHistoryWeek(withWeek.weekStart, withWeek);
+  saveHistoryWeek(withWeek.weekStart, withWeek, { edited: false });
+  if (edited) queueSync(withWeek.weekStart, withWeek);
+}
+
+// ── Server backup ────────────────────────────────────────────────────────────
+// Calories and protein used to live only in this browser, so clearing site data (or a bad
+// update) lost them for good. Every edited week is now also saved on the server under the
+// user's email, and restored from there when this device has an older copy or none.
+
+function hasData(entry) {
+  return DAY_ORDER.some((k) => {
+    const d = entry?.days?.[k];
+    return d && ((d.calories ?? '') !== '' || (d.protein ?? '') !== '');
+  });
+}
+
+// Data saved before the backup existed has no stamp: it gets the lowest one, so any copy
+// that was really edited later wins over it.
+function stampOf(entry) {
+  return entry?.updatedAt || (hasData(entry) ? 1 : 0);
+}
+
+const pending = new Map();
+let flushTimer = null;
+
+function queueSync(weekStart, data) {
+  if (weekStart < FIRST_WEEK || !localStorage.getItem('fitmeal_email')) return;
+  pending.set(weekStart, data);
+  clearTimeout(flushTimer);
+  flushTimer = setTimeout(flushSync, 1500);
+}
+
+export function flushSync() {
+  clearTimeout(flushTimer);
+  const email = localStorage.getItem('fitmeal_email');
+  if (!email || pending.size === 0) return;
+  const batch = [...pending];
+  pending.clear();
+  for (const [weekStart, data] of batch) {
+    fetch('/api/weekly', {
+      method: 'PUT',
+      keepalive: true, // still sent if the page is closing
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, weekStart, data, updatedAt: stampOf(data) }),
+    }).catch(() => {});
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushSync);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSync(); });
+}
+
+let restoring = null;
+
+// Once per page load: take newer weeks from the server, send newer local weeks to it.
+export function restoreFromServer() {
+  if (!restoring) restoring = restore().catch(() => false);
+  return restoring;
+}
+
+async function restore() {
+  const email = localStorage.getItem('fitmeal_email');
+  if (!email) return false;
+  const res = await fetch(`/api/weekly?${new URLSearchParams({ email })}`);
+  if (!res.ok) return false;
+  const { available, weeks = {} } = await res.json();
+  if (!available) return false;
+
+  const monday = mondayOf();
+  const current = readCurrentWeek();
+  const history = loadHistory();
+  let changed = false;
+  for (const [week, entry] of Object.entries(weeks)) {
+    if (week < FIRST_WEEK || week > monday || !entry?.days) continue;
+    const local = week === monday ? current : history[week];
+    if ((entry.updatedAt || 0) <= stampOf(local)) continue;
+    if (week === monday) {
+      localStorage.setItem(WEEKLY_KEY, JSON.stringify({ ...entry, weekStart: week, dailyTarget: entry.dailyTarget ?? current?.dailyTarget ?? '' }));
+    }
+    history[week] = { dailyTarget: entry.dailyTarget ?? '', days: trimDays(entry.days), updatedAt: entry.updatedAt };
+    changed = true;
+  }
+  if (changed) {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* keep going */ }
+    window.dispatchEvent(new Event('fitmeal-day-change'));
+  }
+
+  const local = { ...history };
+  if (current && !changed) local[current.weekStart] = current;
+  for (const [week, entry] of Object.entries(local)) {
+    if (stampOf(entry) > (weeks[week]?.updatedAt || 0)) queueSync(week, entry);
+  }
+  return changed;
 }
 
 // Daily averages over the days that have a value, so an unlogged day doesn't count as zero.
