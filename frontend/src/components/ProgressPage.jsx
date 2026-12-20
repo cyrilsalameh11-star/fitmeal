@@ -5,6 +5,7 @@ import {
   Camera, Target, Scale, ChevronLeft, ChevronRight,
   X, Sparkles, Loader2
 } from 'lucide-react';
+import WeeklyAveragesCard from './WeeklyAveragesCard';
 
 const WEIGHT_KEY = 'fitmeal_weight_log';
 const GOAL_KEY   = 'fitmeal_goal_weight';
@@ -390,6 +391,9 @@ export default function ProgressPage() {
         </div>
         <WeightChart entries={sorted} goalWeight={goalWeight} />
       </div>
+
+      {/* Calories, protein and steps per day, week by week */}
+      <WeeklyAveragesCard />
 
       {/* Log Weigh-In */}
       <div className="bg-white rounded-[2rem] p-6 md:p-8 border border-stone-100 shadow-sm">

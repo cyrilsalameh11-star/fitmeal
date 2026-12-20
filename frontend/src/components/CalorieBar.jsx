@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Flame, X, Trash2, Utensils } from 'lucide-react';
+import { readCurrentWeek, writeCurrentWeek } from './weeklyLog';
 
-const STORAGE_KEY = 'fitmeal_weekly_calories';
 const DAY_KEYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const SHORT_DAYS   = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -28,15 +28,14 @@ function getSelectedDayKey() {
   return DAY_KEYS[_selectedDate.getDay()];
 }
 
+// The weekly log rolls over to a fresh week on Monday (the finished week goes to the history),
+// so a Monday meal never lands on top of last Monday's numbers.
 function readState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
+  return readCurrentWeek();
 }
 
 function writeState(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  writeCurrentWeek(state);
   // Nudge listeners inside the same tab (storage event only fires cross-tab).
   window.dispatchEvent(new Event('fitmeal-day-change'));
 }

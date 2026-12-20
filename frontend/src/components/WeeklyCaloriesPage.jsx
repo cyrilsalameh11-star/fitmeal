@@ -1,18 +1,18 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Target, CheckCircle2, Circle, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
+import { Target, CheckCircle2, Circle, RotateCcw, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Footprints } from 'lucide-react';
+import {
+  DAY_ORDER, mondayOf, addDays, emptyDays, formatDay, weekLabel,
+  readCurrentWeek, writeCurrentWeek, loadHistory, saveHistoryWeek,
+  summarizeDays, summarizeSteps, fetchStepsByDate,
+} from './weeklyLog';
 
-const DAYS = [
-  { key: 'lundi',    label: 'Lundi' },
-  { key: 'mardi',    label: 'Mardi' },
-  { key: 'mercredi', label: 'Mercredi' },
-  { key: 'jeudi',    label: 'Jeudi' },
-  { key: 'vendredi', label: 'Vendredi' },
-  { key: 'samedi',   label: 'Samedi' },
-  { key: 'dimanche', label: 'Dimanche' },
-];
+const DAY_LABELS = {
+  lundi: 'Lundi', mardi: 'Mardi', mercredi: 'Mercredi', jeudi: 'Jeudi',
+  vendredi: 'Vendredi', samedi: 'Samedi', dimanche: 'Dimanche',
+};
+const DAYS = DAY_ORDER.map((key) => ({ key, label: DAY_LABELS[key] }));
 
-const STORAGE_KEY = 'fitmeal_weekly_calories';
 const TDEE_PROFILE_KEY = 'fitmeal_tdee_profile';
 
 // Kept in sync with ACTIVITY_LEVELS in CaloriePage.jsx (sports-nutrition
@@ -40,27 +40,31 @@ function computeProteinTarget() {
   } catch { return 0; }
 }
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
+function freshWeek() {
+  return { dailyTarget: '', weekStart: mondayOf(), days: emptyDays() };
 }
 
-function saveState(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-}
-
-function getDefaultState() {
-  const days = {};
-  DAYS.forEach(d => { days[d.key] = { calories: '', protein: '', carbs: '', fats: '', checked: false }; });
-  return { dailyTarget: '', days };
+function AverageTile({ label, value, unit, days, tone }) {
+  return (
+    <div className={`rounded-xl px-3 py-3 text-center ${tone}`}>
+      <p className="text-[10px] font-bold uppercase tracking-wider opacity-70">{label}</p>
+      <p className="text-xl font-bold leading-tight mt-1">
+        {value != null ? value.toLocaleString() : '-'}
+        {value != null && unit && <span className="text-xs font-bold opacity-60"> {unit}</span>}
+      </p>
+      <p className="text-[10px] font-medium opacity-60 mt-0.5">{days ? `over ${days} day${days > 1 ? 's' : ''}` : 'nothing logged'}</p>
+    </div>
+  );
 }
 
 export default function WeeklyCaloriesPage() {
-  const [state, setState] = useState(() => loadState() || getDefaultState());
-  const [showTargetInput, setShowTargetInput] = useState(!state.dailyTarget);
+  const currentMonday = mondayOf();
+  const [current, setCurrent] = useState(() => readCurrentWeek() || freshWeek());
+  const [history, setHistory] = useState(loadHistory);
+  const [viewWeek, setViewWeek] = useState(currentMonday);
+  const [showTargetInput, setShowTargetInput] = useState(!current.dailyTarget);
   const [proteinTarget, setProteinTarget] = useState(computeProteinTarget);
+  const [stepsFor, setStepsFor] = useState({ week: null, byDate: {} });
 
   // Keep protein target in sync with the TDEE profile even if the user updated
   // it in another tab. Poll on focus is cheap and avoids storage-event edge
@@ -75,67 +79,99 @@ export default function WeeklyCaloriesPage() {
     };
   }, []);
 
+  // Meals logged from the calorie bar or the scanner land in the same week: follow them.
+  useEffect(() => {
+    const sync = () => {
+      setCurrent(readCurrentWeek() || freshWeek());
+      setHistory(loadHistory());
+    };
+    window.addEventListener('fitmeal-day-change', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('fitmeal-day-change', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  // The last step count synced for each day of the week shown.
+  useEffect(() => {
+    let cancelled = false;
+    fetchStepsByDate(viewWeek, addDays(viewWeek, 6)).then((byDate) => {
+      if (!cancelled) setStepsFor({ week: viewWeek, byDate });
+    });
+    return () => { cancelled = true; };
+  }, [viewWeek]);
+  const steps = stepsFor.week === viewWeek ? stepsFor.byDate : {};
+
+  const isCurrentWeek = viewWeek === current.weekStart;
+  const pastWeek = history[viewWeek];
+  const state = isCurrentWeek
+    ? current
+    : { dailyTarget: pastWeek?.dailyTarget || current.dailyTarget, days: pastWeek?.days || emptyDays() };
+
   const dailyTarget = parseInt(state.dailyTarget) || 0;
   const weeklyTarget = dailyTarget * 7;
 
-  // Total consumed so far (only checked days)
-  const totalConsumed = DAYS.reduce((sum, d) => {
-    const day = state.days[d.key];
-    return sum + (day.checked ? (parseInt(day.calories) || 0) : 0);
-  }, 0);
-
   // Running weekly remaining = weekly target - sum of all logged days (checked or not)
   const totalLogged = DAYS.reduce((sum, d) => {
-    return sum + (parseInt(state.days[d.key].calories) || 0);
+    return sum + (parseInt(state.days[d.key]?.calories) || 0);
   }, 0);
 
   const weeklyRemaining = weeklyTarget - totalLogged;
+  const averages = summarizeDays(state.days);
+  const stepAverage = summarizeSteps(steps, viewWeek);
 
-  useEffect(() => { saveState(state); }, [state]);
+  // Weeks you can step back to: any saved week, and always the one before this one, so a late
+  // Sunday entry can still be made on Monday.
+  const oldestWeek = [addDays(currentMonday, -7), ...Object.keys(history)].sort()[0];
+
+  // Applies a change to the week on screen. The current week is re-read first so a meal logged
+  // elsewhere a moment ago is not overwritten.
+  function updateWeek(change) {
+    if (isCurrentWeek) {
+      const latest = readCurrentWeek() || current;
+      const next = change(latest);
+      writeCurrentWeek(next);
+      setCurrent(next);
+      setHistory(loadHistory());
+      window.dispatchEvent(new Event('fitmeal-day-change'));
+    } else {
+      saveHistoryWeek(viewWeek, change(state));
+      setHistory(loadHistory());
+    }
+  }
 
   function setDailyTarget(val) {
-    setState(s => ({ ...s, dailyTarget: val }));
+    const latest = readCurrentWeek() || current;
+    const next = { ...latest, dailyTarget: val };
+    writeCurrentWeek(next);
+    setCurrent(next);
+    setHistory(loadHistory());
+    window.dispatchEvent(new Event('fitmeal-day-change'));
   }
 
-  function setDayCalories(key, val) {
-    setState(s => ({
-      ...s,
-      days: { ...s.days, [key]: { ...s.days[key], calories: val } }
-    }));
-  }
-
-  function setDayMacro(key, field, val) {
-    setState(s => ({
-      ...s,
-      days: { ...s.days, [key]: { ...s.days[key], [field]: val } }
-    }));
+  function setDayField(key, field, val) {
+    updateWeek(s => ({ ...s, days: { ...s.days, [key]: { ...s.days[key], [field]: val } } }));
   }
 
   function toggleDay(key) {
-    setState(s => ({
-      ...s,
-      days: { ...s.days, [key]: { ...s.days[key], checked: !s.days[key].checked } }
-    }));
+    updateWeek(s => ({ ...s, days: { ...s.days, [key]: { ...s.days[key], checked: !s.days[key]?.checked } } }));
   }
 
   function resetWeek() {
-    setState(s => {
-      const days = {};
-      DAYS.forEach(d => { days[d.key] = { calories: '', protein: '', carbs: '', fats: '', checked: false }; });
-      return { ...s, days };
-    });
+    updateWeek(s => ({ ...s, days: emptyDays() }));
   }
 
   // Running remaining after each day (for the arrow display)
   function remainingAfterDay(dayIndex) {
     let consumed = 0;
     for (let i = 0; i <= dayIndex; i++) {
-      consumed += parseInt(state.days[DAYS[i].key].calories) || 0;
+      consumed += parseInt(state.days[DAYS[i].key]?.calories) || 0;
     }
     return weeklyTarget - consumed;
   }
 
-  const checkedCount = DAYS.filter(d => state.days[d.key].checked).length;
+  const checkedCount = DAYS.filter(d => state.days[d.key]?.checked).length;
   const progressPct = weeklyTarget > 0 ? Math.min(100, (totalLogged / weeklyTarget) * 100) : 0;
 
   return (
@@ -151,6 +187,43 @@ export default function WeeklyCaloriesPage() {
           Weekly <span className="italic font-normal text-gray-400">Calories.</span>
         </h2>
         <p className="text-gray-500 font-medium">Track your daily intake against your weekly calorie goal.</p>
+      </div>
+
+      {/* Week picker */}
+      <div className="flex items-center justify-between bg-white border border-gray-100 rounded-xl px-2 py-2 shadow-sm">
+        <button
+          onClick={() => setViewWeek(w => addDays(w, -7))}
+          disabled={viewWeek <= oldestWeek}
+          className="p-2 rounded-lg text-gray-500 hover:bg-gray-50 disabled:opacity-20"
+          aria-label="Previous week"
+        >
+          <ChevronLeft size={18} />
+        </button>
+        <div className="text-center">
+          <p className="text-sm font-bold text-gray-900">{weekLabel(viewWeek, currentMonday)}</p>
+          <p className="text-[11px] font-medium text-gray-400">{formatDay(viewWeek)} to {formatDay(addDays(viewWeek, 6))}</p>
+        </div>
+        <button
+          onClick={() => setViewWeek(w => addDays(w, 7))}
+          disabled={viewWeek >= currentMonday}
+          className="p-2 rounded-lg text-gray-500 hover:bg-gray-50 disabled:opacity-20"
+          aria-label="Next week"
+        >
+          <ChevronRight size={18} />
+        </button>
+      </div>
+
+      {/* Daily averages for the week, also listed week by week in Progress */}
+      <div className="bg-white border border-gray-100 rounded-xl p-5 shadow-sm space-y-3">
+        <div className="flex items-baseline justify-between">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Daily averages</p>
+          <p className="text-[10px] font-medium text-gray-400">Saved in Progress, week by week</p>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <AverageTile label="Calories" value={averages.calories.avg} unit="kcal" days={averages.calories.days} tone="bg-amber-50 text-amber-900" />
+          <AverageTile label="Protein" value={averages.protein.avg} unit="g" days={averages.protein.days} tone="bg-emerald-50 text-emerald-900" />
+          <AverageTile label="Steps" value={stepAverage.avg} days={stepAverage.days} tone="bg-sky-50 text-sky-900" />
+        </div>
       </div>
 
       {/* Daily Target Card */}
@@ -190,7 +263,7 @@ export default function WeeklyCaloriesPage() {
             <div className="flex space-x-3">
               <input
                 type="number"
-                value={state.dailyTarget}
+                value={current.dailyTarget}
                 onChange={e => setDailyTarget(e.target.value)}
                 placeholder="e.g. 1300"
                 className="flex-1 bg-gray-50 border border-gray-200 rounded-2xl px-5 py-3 text-lg font-bold text-gray-800 focus:ring-2 focus:ring-amber-200 outline-none"
@@ -253,11 +326,13 @@ export default function WeeklyCaloriesPage() {
       {/* Day Cards */}
       <div className="space-y-3">
         {DAYS.map((day, idx) => {
-          const dayData = state.days[day.key];
+          const dayData = state.days[day.key] || {};
           const consumed = parseInt(dayData.calories) || 0;
           const isOver = dailyTarget > 0 && consumed > dailyTarget;
           const remaining = remainingAfterDay(idx);
-          const hasCalories = dayData.calories !== '';
+          const hasCalories = (dayData.calories ?? '') !== '';
+          const date = addDays(viewWeek, idx);
+          const daySteps = steps[date] || 0;
 
           return (
             <motion.div
@@ -283,14 +358,16 @@ export default function WeeklyCaloriesPage() {
                   }
                 </button>
 
-                {/* Day label */}
+                {/* Day label, date and the day's steps */}
                 <div className="w-24 flex-shrink-0">
                   <p className="font-bold text-gray-800 text-base">{day.label}</p>
-                  {dailyTarget > 0 && (
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                      / {dailyTarget.toLocaleString()} kcal
-                    </p>
-                  )}
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                    {formatDay(date)}{dailyTarget > 0 && ` · / ${dailyTarget.toLocaleString()}`}
+                  </p>
+                  <p className={`mt-1 flex items-center gap-1 text-[11px] font-bold ${daySteps ? 'text-sky-600' : 'text-gray-300'}`}>
+                    <Footprints size={11} />
+                    {daySteps ? daySteps.toLocaleString() : 'no steps'}
+                  </p>
                 </div>
 
                 {/* Calorie input ONLY */}
@@ -298,7 +375,7 @@ export default function WeeklyCaloriesPage() {
                   <input
                     type="number"
                     value={dayData.calories || ''}
-                    onChange={e => setDayCalories(day.key, e.target.value)}
+                    onChange={e => setDayField(day.key, 'calories', e.target.value)}
                     placeholder="xxxx kcal"
                     className={`w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-base font-bold outline-none focus:ring-2 transition-all ${
                       isOver
@@ -348,7 +425,7 @@ export default function WeeklyCaloriesPage() {
                         <input
                           type="text" inputMode="numeric" pattern="[0-9]*"
                           value={dayData.protein || ''}
-                          onChange={e => setDayMacro(day.key, 'protein', e.target.value)}
+                          onChange={e => setDayField(day.key, 'protein', e.target.value)}
                           placeholder="0"
                           className={`w-full text-center border rounded-xl px-2 py-2 text-sm font-bold outline-none focus:ring-2 focus:ring-emerald-400 transition-all ${box}`}
                         />
@@ -367,7 +444,7 @@ export default function WeeklyCaloriesPage() {
                   <input
                     type="text" inputMode="numeric" pattern="[0-9]*"
                     value={dayData.carbs || ''}
-                    onChange={e => setDayMacro(day.key, 'carbs', e.target.value)}
+                    onChange={e => setDayField(day.key, 'carbs', e.target.value)}
                     placeholder="0"
                     className="w-full text-center bg-amber-50 border border-amber-200 rounded-xl px-2 py-2 text-sm font-bold text-amber-900 outline-none focus:ring-2 focus:ring-amber-400 transition-all placeholder:text-amber-300/60 border-b-4 border-b-amber-200"
                   />
@@ -378,7 +455,7 @@ export default function WeeklyCaloriesPage() {
                   <input
                     type="text" inputMode="numeric" pattern="[0-9]*"
                     value={dayData.fats || ''}
-                    onChange={e => setDayMacro(day.key, 'fats', e.target.value)}
+                    onChange={e => setDayField(day.key, 'fats', e.target.value)}
                     placeholder="0"
                     className="w-full text-center bg-purple-50 border border-purple-200 rounded-xl px-2 py-2 text-sm font-bold text-purple-900 outline-none focus:ring-2 focus:ring-purple-400 transition-all placeholder:text-purple-300/60 border-b-4 border-b-purple-200"
                   />

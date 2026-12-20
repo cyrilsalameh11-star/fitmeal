@@ -402,7 +402,16 @@ app.get('/api/stats', async (req, res) => {
 // GET /api/steps/sync?email=...&steps=NNN     → { ok, steps }    (iOS Shortcut — simple GET, no JSON needed)
 // GET /api/steps/shortcut?email=...           → .shortcut file   (auto-installs on iPhone via Safari)
 // POST /api/steps { email, steps, date? }     → { ok, steps }    (widget manual entry)
+// GET /api/steps/history?email=...&from=YYYY-MM-DD&to=YYYY-MM-DD → { days: [{ date, steps }] }
 // Called by the StepsWidget (polling) and by the iOS Shortcut / Android automation.
+//
+// One row per day: every sync overwrites that day's row, so the row keeps the last count of
+// the day (the evening sync). Days are Paris dates because phone counters reset at local
+// midnight: with UTC dates, a sync at 00:30 filed its ~200 steps under the previous day and
+// overwrote that day's real total.
+function parisDate(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
 
 // Download a pre-built .shortcut file with the user's email already embedded.
 // Open this URL in Safari on iPhone → iOS offers to install it in the Shortcuts app.
@@ -518,7 +527,7 @@ app.get('/api/steps/shortcut', (req, res) => {
 
 app.get('/api/steps', async (req, res) => {
   const { email } = req.query;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = parisDate();
   if (!email || !supabase) return res.json({ steps: 0, date: today });
   try {
     const { data } = await supabase
@@ -535,7 +544,7 @@ app.get('/api/steps', async (req, res) => {
 // URL: https://jismeh.fit/api/steps/sync?email=YOU@EMAIL.COM&steps=8432
 app.get('/api/steps/sync', async (req, res) => {
   const { email, steps } = req.query;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = parisDate();
   if (!email || steps == null) return res.status(400).json({ error: 'Missing email or steps' });
   const parsed = Number(steps);
   if (!Number.isFinite(parsed)) {
@@ -558,7 +567,7 @@ app.get('/api/steps/sync', async (req, res) => {
 
 app.post('/api/steps', async (req, res) => {
   const { email, steps, date } = req.body;
-  const day = date || new Date().toISOString().slice(0, 10);
+  const day = date || parisDate();
   if (!email || steps == null) return res.status(400).json({ error: 'Missing email or steps' });
   const count = Math.max(0, Math.round(Number(steps)));
   if (!supabase) return res.json({ ok: true, steps: count });
@@ -568,6 +577,28 @@ app.post('/api/steps', async (req, res) => {
       { onConflict: 'email,date' }
     );
     res.json({ ok: true, steps: count });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Each day's saved count between two dates, for the weekly averages.
+app.get('/api/steps/history', async (req, res) => {
+  const { email, from, to } = req.query;
+  const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  if (!email || !isDate(from) || !isDate(to) || from > to) {
+    return res.status(400).json({ error: 'email, from and to (YYYY-MM-DD) are required' });
+  }
+  if (!supabase) return res.json({ days: [] });
+  try {
+    const { data, error } = await supabase
+      .from('steps_log')
+      .select('date, steps')
+      .eq('email', email.toLowerCase().trim())
+      .gte('date', from)
+      .lte('date', to)
+      .order('date', { ascending: true })
+      .limit(400);
+    if (error) throw error;
+    res.json({ days: (data || []).map((r) => ({ date: r.date, steps: r.steps || 0 })) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
