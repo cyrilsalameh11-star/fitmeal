@@ -69,7 +69,12 @@ function trimDays(days = {}) {
 export function saveHistoryWeek(weekStart, entry, { edited = true } = {}) {
   if (weekStart < FIRST_WEEK) return;
   const history = loadHistory();
-  history[weekStart] = { dailyTarget: entry.dailyTarget ?? '', days: trimDays(entry.days), updatedAt: edited ? Date.now() : (entry.updatedAt ?? 0) };
+  history[weekStart] = {
+    dailyTarget: entry.dailyTarget ?? '',
+    proteinTarget: entry.proteinTarget ?? '',
+    days: trimDays(entry.days),
+    updatedAt: edited ? Date.now() : (entry.updatedAt ?? 0),
+  };
   try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* storage full: the current week still saves */ }
   if (edited) queueSync(weekStart, history[weekStart]);
 }
@@ -87,7 +92,7 @@ export function readCurrentWeek() {
   }
   if (state.weekStart < monday) {
     saveHistoryWeek(state.weekStart, state, { edited: false });
-    const next = { dailyTarget: state.dailyTarget ?? '', weekStart: monday, days: emptyDays(), updatedAt: 0 };
+    const next = { dailyTarget: state.dailyTarget ?? '', proteinTarget: state.proteinTarget ?? '', weekStart: monday, days: emptyDays(), updatedAt: 0 };
     writeCurrentWeek(next, { edited: false });
     return next;
   }
@@ -177,7 +182,7 @@ async function restore() {
     if (week === monday) {
       localStorage.setItem(WEEKLY_KEY, JSON.stringify({ ...entry, weekStart: week, dailyTarget: entry.dailyTarget ?? current?.dailyTarget ?? '' }));
     }
-    history[week] = { dailyTarget: entry.dailyTarget ?? '', days: trimDays(entry.days), updatedAt: entry.updatedAt };
+    history[week] = { dailyTarget: entry.dailyTarget ?? '', proteinTarget: entry.proteinTarget ?? '', days: trimDays(entry.days), updatedAt: entry.updatedAt };
     changed = true;
   }
   if (changed) {

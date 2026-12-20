@@ -40,6 +40,14 @@ function computeProteinTarget() {
   } catch { return 0; }
 }
 
+// Cyril set his own goal: 110 g a day (2026-12-21). Other users start from the TDEE estimate.
+// Anyone can override it in the Daily Target card (saved with the week as proteinTarget).
+const OWNER_PROTEIN_GOAL = 110;
+function defaultProteinTarget() {
+  const isOwner = (localStorage.getItem('fitmeal_firstname') || '').trim().toLowerCase() === 'cyril';
+  return isOwner ? OWNER_PROTEIN_GOAL : computeProteinTarget();
+}
+
 function freshWeek() {
   return { dailyTarget: '', weekStart: mondayOf(), days: emptyDays() };
 }
@@ -66,14 +74,14 @@ export default function WeeklyCaloriesPage() {
   const [history, setHistory] = useState(loadHistory);
   const [viewWeek, setViewWeek] = useState(currentMonday);
   const [showTargetInput, setShowTargetInput] = useState(!current.dailyTarget);
-  const [proteinTarget, setProteinTarget] = useState(computeProteinTarget);
+  const [defaultProtein, setDefaultProtein] = useState(defaultProteinTarget);
   const [stepsFor, setStepsFor] = useState({ week: null, byDate: {} });
 
   // Keep protein target in sync with the TDEE profile even if the user updated
   // it in another tab. Poll on focus is cheap and avoids storage-event edge
   // cases across some browsers.
   useEffect(() => {
-    const refresh = () => setProteinTarget(computeProteinTarget());
+    const refresh = () => setDefaultProtein(defaultProteinTarget());
     window.addEventListener('focus', refresh);
     window.addEventListener('storage', refresh);
     return () => {
@@ -114,6 +122,7 @@ export default function WeeklyCaloriesPage() {
 
   const dailyTarget = parseInt(state.dailyTarget) || 0;
   const weeklyTarget = dailyTarget * 7;
+  const proteinTarget = parseInt(current.proteinTarget) || defaultProtein;
 
   // Running weekly remaining = weekly target - sum of all logged days (checked or not)
   const totalLogged = DAYS.reduce((sum, d) => {
@@ -146,9 +155,9 @@ export default function WeeklyCaloriesPage() {
     }
   }
 
-  function setDailyTarget(val) {
+  function setTarget(field, val) {
     const latest = readCurrentWeek() || current;
-    const next = { ...latest, dailyTarget: val };
+    const next = { ...latest, [field]: val };
     writeCurrentWeek(next);
     setCurrent(next);
     setHistory(loadHistory());
@@ -278,7 +287,7 @@ export default function WeeklyCaloriesPage() {
               <input
                 type="number"
                 value={current.dailyTarget}
-                onChange={e => setDailyTarget(e.target.value)}
+                onChange={e => setTarget('dailyTarget', e.target.value)}
                 placeholder="e.g. 1300"
                 className="flex-1 bg-gray-50 border border-gray-200 rounded-2xl px-5 py-3 text-lg font-bold text-gray-800 focus:ring-2 focus:ring-amber-200 outline-none"
               />
@@ -291,6 +300,16 @@ export default function WeeklyCaloriesPage() {
                 </button>
               )}
             </div>
+            <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mt-4 mb-2 block">
+              Daily protein target (g)
+            </label>
+            <input
+              type="number"
+              value={current.proteinTarget || ''}
+              onChange={e => setTarget('proteinTarget', e.target.value)}
+              placeholder={defaultProtein ? String(defaultProtein) : 'e.g. 110'}
+              className="w-full bg-emerald-50 border border-emerald-200 rounded-2xl px-5 py-3 text-lg font-bold text-emerald-900 focus:ring-2 focus:ring-emerald-200 outline-none"
+            />
           </motion.div>
         )}
       </div>

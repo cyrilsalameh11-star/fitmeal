@@ -3,13 +3,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   TrendingDown, TrendingUp, Minus, Plus, Trash2,
   Camera, Target, Scale, ChevronLeft, ChevronRight,
-  X, Sparkles, Loader2
+  X, Loader2, GitCompare
 } from 'lucide-react';
 import WeeklyAveragesCard from './WeeklyAveragesCard';
+import ProgressCamera from './ProgressCamera';
+import { listPhotos, addPhoto, removePhoto, migrateLegacyPhotos, keepPhotos } from './photoStore';
+import { isoDate } from './weeklyLog';
 
 const WEIGHT_KEY = 'fitmeal_weight_log';
 const GOAL_KEY   = 'fitmeal_goal_weight';
-const PHOTOS_KEY = 'fitmeal_progress_photos';
 
 function loadJSON(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -49,7 +51,7 @@ function WeightChart({ entries, goalWeight }) {
 
   if (entries.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-44 gap-3 text-stone-300">
+      <div className="flex flex-col items-center justify-center h-44 gap-3 text-gray-300">
         <Scale size={32} strokeWidth={1.5} />
         <p className="text-sm font-medium">Add your first weigh-in to see the chart</p>
       </div>
@@ -141,14 +143,14 @@ function Lightbox({ photos, startIndex, onClose, onDelete }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-stone-950/95 flex flex-col items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-gray-950/95 flex flex-col items-center justify-center p-4"
       onClick={onClose}
     >
       {/* Top bar */}
       <div className="absolute top-4 left-0 right-0 flex items-center justify-between px-6" onClick={e => e.stopPropagation()}>
         <p className="text-white text-sm font-bold">
           {new Date(photo.date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}
-          <span className="text-stone-500 ml-3">{idx + 1} / {photos.length}</span>
+          <span className="text-gray-500 ml-3">{idx + 1} / {photos.length}</span>
         </p>
         <div className="flex items-center gap-3">
           <button
@@ -157,7 +159,7 @@ function Lightbox({ photos, startIndex, onClose, onDelete }) {
           >
             <Trash2 size={12} /> Delete
           </button>
-          <button onClick={onClose} className="text-stone-400 hover:text-white transition-colors p-1">
+          <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors p-1">
             <X size={22} />
           </button>
         </div>
@@ -173,7 +175,7 @@ function Lightbox({ photos, startIndex, onClose, onDelete }) {
           key={photo.id}
           initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
-          src={photo.dataUrl}
+          src={photo.src}
           alt="Progress"
           className="flex-1 max-h-[70vh] object-contain rounded-2xl shadow-2xl"
         />
@@ -200,32 +202,56 @@ function Lightbox({ photos, startIndex, onClose, onDelete }) {
 export default function ProgressPage() {
   const [entries,    setEntries]    = useState(() => loadJSON(WEIGHT_KEY, []));
   const [goalWeight, setGoalWeight] = useState(() => loadJSON(GOAL_KEY, null));
-  const [photos,     setPhotos]     = useState(() => loadJSON(PHOTOS_KEY, []));
+  const [photos,     setPhotos]     = useState([]);
+  const [showCamera, setShowCamera] = useState(false);
 
   const [weightInput,   setWeightInput]   = useState('');
   const [dateInput,     setDateInput]     = useState(() => new Date().toISOString().slice(0, 10));
   const [noteInput,     setNoteInput]     = useState('');
   const [goalInput,     setGoalInput]     = useState('');
   const [showGoalEdit,  setShowGoalEdit]  = useState(false);
-  const [lightboxIdx,   setLightboxIdx]   = useState(null);
-  const [isUploading,   setIsUploading]   = useState(false);
-  const [aiAnalysis,    setAiAnalysis]    = useState(null);
-  const [isAnalyzing,   setIsAnalyzing]   = useState(false);
-  const [aiError,       setAiError]       = useState(null);
-  const [storageError,  setStorageError]  = useState(false);
+  const [lightboxIdx,      setLightboxIdx]      = useState(null);
+  const [isUploading,      setIsUploading]      = useState(false);
+  const [storageError,     setStorageError]     = useState(false);
+  const [showComparison,   setShowComparison]   = useState(false);
+  const [compareAfterIdx,  setCompareAfterIdx]  = useState(null);
 
   const photoInputRef = useRef(null);
+  const phoneCameraRef = useRef(null);
+  const photoUrls = useRef([]);
 
   useEffect(() => { localStorage.setItem(WEIGHT_KEY, JSON.stringify(entries)); }, [entries]);
   useEffect(() => { localStorage.setItem(GOAL_KEY,   JSON.stringify(goalWeight)); }, [goalWeight]);
-  useEffect(() => {
+  // Photos live in this device's IndexedDB (see photoStore.js), shown through temporary object
+  // URLs that are released whenever the list is reloaded.
+  const refreshPhotos = useCallback(async () => {
     try {
-      localStorage.setItem(PHOTOS_KEY, JSON.stringify(photos));
-      setStorageError(false);
+      const records = await listPhotos();
+      const next = records.map(r => ({ id: r.id, date: r.date, src: URL.createObjectURL(r.blob) }));
+      photoUrls.current.forEach(u => URL.revokeObjectURL(u));
+      photoUrls.current = next.map(p => p.src);
+      setPhotos(next);
     } catch {
       setStorageError(true);
     }
-  }, [photos]);
+  }, []);
+
+  useEffect(() => {
+    const urls = photoUrls;
+    migrateLegacyPhotos().catch(() => {}).finally(refreshPhotos);
+    return () => urls.current.forEach(u => URL.revokeObjectURL(u));
+  }, [refreshPhotos]);
+
+  const savePhoto = useCallback(async blob => {
+    try {
+      await addPhoto({ id: Date.now().toString(), date: isoDate(new Date()), blob });
+      keepPhotos();
+      setStorageError(false);
+      await refreshPhotos();
+    } catch {
+      setStorageError(true);
+    }
+  }, [refreshPhotos]);
 
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
   const latest      = sorted[sorted.length - 1];
@@ -256,48 +282,34 @@ export default function ProgressPage() {
     setIsUploading(true);
     try {
       const dataUrl = await compressImage(file);
-      setPhotos(prev => [{
-        id: Date.now().toString(),
-        date: new Date().toISOString().slice(0, 10),
-        dataUrl,
-      }, ...prev]);
+      await savePhoto(await (await fetch(dataUrl)).blob());
     } catch (err) {
       console.error('Photo compression failed:', err);
     } finally {
       setIsUploading(false);
       e.target.value = '';
     }
-  }, []);
+  }, [savePhoto]);
 
-  const deletePhoto = useCallback(id => setPhotos(prev => prev.filter(p => p.id !== id)), []);
+  const deletePhoto = useCallback(async id => {
+    try { await removePhoto(id); } catch { /* reload shows what is really left */ }
+    setCompareAfterIdx(null);
+    setShowComparison(false);
+    refreshPhotos();
+  }, [refreshPhotos]);
 
-  const analyzeWithAI = async () => {
-    if (photos.length < 2) return;
-    setIsAnalyzing(true);
-    setAiError(null);
-    setAiAnalysis(null);
-    // oldest first, newest second
-    const chronological = [...photos].sort((a, b) => a.date.localeCompare(b.date));
-    try {
-      const resp = await fetch('/api/progress/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image1: chronological[0].dataUrl, image2: chronological[chronological.length - 1].dataUrl })
-      });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Analysis failed');
-      setAiAnalysis(data.analysis);
-    } catch (err) {
-      setAiError(err.message);
-    } finally {
-      setIsAnalyzing(false);
-    }
-  };
+  const hasPhotoToday = photos.some(p => p.date === isoDate(new Date()));
+
+  // Photos sorted oldest → newest for comparison
+  const chronologicalPhotos = [...photos].sort((a, b) => a.date.localeCompare(b.date));
+  const beforePhoto = chronologicalPhotos[0] ?? null;
+  // After candidates: every photo except the oldest
+  const afterCandidates = chronologicalPhotos.slice(1);
 
   const trendIcon = recentChange == null ? null
     : recentChange < -0.05 ? <TrendingDown size={18} className="text-emerald-500" />
     : recentChange >  0.05 ? <TrendingUp   size={18} className="text-red-400" />
-    : <Minus size={18} className="text-stone-400" />;
+    : <Minus size={18} className="text-gray-400" />;
 
   return (
     <motion.div
@@ -309,55 +321,55 @@ export default function ProgressPage() {
     >
       {/* Header */}
       <div className="max-w-3xl">
-        <p className="text-xs font-bold text-amber-500 uppercase tracking-widest mb-3 flex items-center">
+        <p className="text-xs font-bold text-amber-500 uppercase tracking-wider mb-3 flex items-center">
           <Scale size={14} className="mr-2" /> Weight Tracker
         </p>
         <h1 className="text-4xl md:text-5xl lg:text-6xl mb-4 leading-tight">
-          Track your <br /><span className="italic font-normal text-stone-400">progress.</span>
+          Track your <br /><span className="italic font-normal text-gray-400">progress.</span>
         </h1>
-        <p className="text-base md:text-lg text-stone-500 font-medium">
-          Log your weight, set a goal, and let AI analyze your body transformation.
+        <p className="text-base md:text-lg text-gray-500 font-medium">
+          Log your weight, set a goal, and compare your before & after progress photos.
         </p>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-stone-900 text-white rounded-[2rem] p-6 space-y-1">
-          <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">Current</p>
-          <p className="text-4xl font-black leading-none">{latest ? latest.weight : '—'}</p>
-          <p className="text-xs text-stone-500 font-medium">kg</p>
+        <div className="bg-gray-900 text-white rounded-xl p-6 space-y-1">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Current</p>
+          <p className="text-4xl font-bold leading-none">{latest ? latest.weight : ','}</p>
+          <p className="text-xs text-gray-500 font-medium">kg</p>
         </div>
 
         <div
-          className="bg-amber-500 text-white rounded-[2rem] p-6 space-y-1 cursor-pointer hover:bg-amber-600 transition-colors"
+          className="bg-amber-500 text-white rounded-xl p-6 space-y-1 cursor-pointer hover:bg-amber-600 transition-colors"
           onClick={() => { setShowGoalEdit(v => !v); setGoalInput(goalWeight ? String(goalWeight) : ''); }}
         >
-          <p className="text-[10px] font-black uppercase tracking-widest text-amber-200 flex items-center gap-1">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-amber-200 flex items-center gap-1">
             <Target size={10} /> Goal
           </p>
-          <p className="text-4xl font-black leading-none">{goalWeight ?? '—'}</p>
+          <p className="text-4xl font-bold leading-none">{goalWeight ?? ','}</p>
           <p className="text-xs text-amber-200 font-medium">{goalWeight ? 'tap to edit' : 'tap to set'}</p>
         </div>
 
-        <div className="bg-white rounded-[2rem] p-6 border border-stone-100 shadow-sm space-y-1">
-          <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">Total Change</p>
-          <p className={`text-4xl font-black leading-none ${
-            totalChange == null ? 'text-stone-900' : totalChange < 0 ? 'text-emerald-600' : totalChange > 0 ? 'text-red-400' : 'text-stone-900'
+        <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-sm space-y-1">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Total Change</p>
+          <p className={`text-4xl font-bold leading-none ${
+            totalChange == null ? 'text-gray-900' : totalChange < 0 ? 'text-emerald-600' : totalChange > 0 ? 'text-red-400' : 'text-gray-900'
           }`}>
-            {totalChange != null ? `${totalChange > 0 ? '+' : ''}${totalChange.toFixed(1)}` : '—'}
+            {totalChange != null ? `${totalChange > 0 ? '+' : ''}${totalChange.toFixed(1)}` : ','}
           </p>
-          <p className="text-xs text-stone-400 font-medium">kg since start</p>
+          <p className="text-xs text-gray-400 font-medium">kg since start</p>
         </div>
 
-        <div className="bg-white rounded-[2rem] p-6 border border-stone-100 shadow-sm space-y-1">
-          <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">Last Change</p>
+        <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-sm space-y-1">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Last Change</p>
           <div className="flex items-center gap-2">
-            <p className="text-4xl font-black leading-none text-stone-900">
-              {recentChange != null ? `${recentChange > 0 ? '+' : ''}${recentChange.toFixed(1)}` : '—'}
+            <p className="text-4xl font-bold leading-none text-gray-900">
+              {recentChange != null ? `${recentChange > 0 ? '+' : ''}${recentChange.toFixed(1)}` : ','}
             </p>
             {trendIcon}
           </div>
-          <p className="text-xs text-stone-400 font-medium">kg vs previous</p>
+          <p className="text-xs text-gray-400 font-medium">kg vs previous</p>
         </div>
       </div>
 
@@ -369,21 +381,21 @@ export default function ProgressPage() {
               <input type="number" step="0.1" placeholder="Target weight (kg)"
                 value={goalInput} onChange={e => setGoalInput(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && saveGoal()}
-                className="flex-1 bg-white border border-amber-200 rounded-xl px-4 py-3 font-bold text-stone-800 outline-none focus:ring-2 focus:ring-amber-300"
+                className="flex-1 bg-white border border-amber-200 rounded-xl px-4 py-3 font-bold text-gray-800 outline-none focus:ring-2 focus:ring-amber-300"
               />
               <button onClick={saveGoal} className="bg-amber-500 text-white px-6 py-3 rounded-xl font-bold text-sm uppercase tracking-wider hover:bg-amber-600 transition-colors">Save</button>
-              <button onClick={() => setShowGoalEdit(false)} className="text-stone-400 hover:text-stone-600 text-sm font-bold">Cancel</button>
+              <button onClick={() => setShowGoalEdit(false)} className="text-gray-400 hover:text-gray-600 text-sm font-bold">Cancel</button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* Chart */}
-      <div className="bg-white rounded-[2rem] p-6 md:p-8 border border-stone-100 shadow-sm">
+      <div className="bg-white rounded-xl p-6 md:p-8 border border-gray-100 shadow-sm">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="font-serif text-xl">Weight Over Time</h3>
+          <h3 className="font-semibold text-xl">Weight Over Time</h3>
           {goalWeight && (
-            <span className="text-[10px] font-black text-amber-500 uppercase tracking-widest flex items-center gap-2">
+            <span className="text-[10px] font-bold text-amber-500 uppercase tracking-wider flex items-center gap-2">
               <span className="inline-block w-5 border-t-2 border-dashed border-amber-400" />
               Goal: {goalWeight} kg
             </span>
@@ -396,54 +408,65 @@ export default function ProgressPage() {
       <WeeklyAveragesCard />
 
       {/* Log Weigh-In */}
-      <div className="bg-white rounded-[2rem] p-6 md:p-8 border border-stone-100 shadow-sm">
-        <h3 className="font-serif text-xl mb-6">Log Weigh-In</h3>
+      <div className="bg-white rounded-xl p-6 md:p-8 border border-gray-100 shadow-sm">
+        <h3 className="font-semibold text-xl mb-6">Log Weigh-In</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
           <div className="space-y-2">
-            <label className="text-[10px] font-black uppercase tracking-widest text-stone-400">Date</label>
+            <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Date</label>
             <input type="date" value={dateInput} onChange={e => setDateInput(e.target.value)}
-              className="w-full bg-stone-50 border border-stone-100 rounded-xl px-4 py-3 font-bold text-stone-800 outline-none focus:ring-2 focus:ring-amber-200" />
+              className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 font-bold text-gray-800 outline-none focus:ring-2 focus:ring-amber-200" />
           </div>
           <div className="space-y-2">
-            <label className="text-[10px] font-black uppercase tracking-widest text-stone-400">Weight (kg)</label>
+            <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Weight (kg)</label>
             <input type="number" step="0.1" placeholder="e.g. 74.5" value={weightInput}
               onChange={e => setWeightInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && addEntry()}
-              className="w-full bg-stone-50 border border-stone-100 rounded-xl px-4 py-3 font-bold text-stone-800 outline-none focus:ring-2 focus:ring-amber-200" />
+              className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 font-bold text-gray-800 outline-none focus:ring-2 focus:ring-amber-200" />
           </div>
           <div className="space-y-2">
-            <label className="text-[10px] font-black uppercase tracking-widest text-stone-400">Note (optional)</label>
+            <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Note (optional)</label>
             <input type="text" placeholder="e.g. post workout" value={noteInput}
               onChange={e => setNoteInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && addEntry()}
-              className="w-full bg-stone-50 border border-stone-100 rounded-xl px-4 py-3 font-medium text-stone-800 outline-none focus:ring-2 focus:ring-amber-200" />
+              className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 font-medium text-gray-800 outline-none focus:ring-2 focus:ring-amber-200" />
           </div>
           <button onClick={addEntry}
-            className="bg-stone-900 text-white rounded-xl px-6 py-3 font-bold text-sm uppercase tracking-widest hover:bg-stone-800 transition-colors flex items-center justify-center gap-2">
+            className="bg-gray-900 text-white rounded-xl px-6 py-3 font-bold text-sm uppercase tracking-wider hover:bg-gray-800 transition-colors flex items-center justify-center gap-2">
             <Plus size={16} /> Log
           </button>
         </div>
       </div>
 
       {/* Progress Photos */}
-      <div className="bg-white rounded-[2rem] p-6 md:p-8 border border-stone-100 shadow-sm">
+      <div className="bg-white rounded-xl p-6 md:p-8 border border-gray-100 shadow-sm">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h3 className="font-serif text-xl">Progress Photos</h3>
-            {storageError && <p className="text-xs text-red-400 mt-1">Storage full — older photos may not save. Delete some to free space.</p>}
+            <h3 className="font-semibold text-xl">Progress Photos</h3>
+            <p className={`text-xs mt-1 font-medium ${hasPhotoToday ? 'text-emerald-600' : 'text-gray-400'}`}>
+              {hasPhotoToday ? "Today's photo is done ✓" : 'No photo yet today'} · kept on this phone only, not in your gallery
+            </p>
+            {storageError && <p className="text-xs text-red-400 mt-1">Photos can&apos;t be saved on this browser (storage full or private browsing).</p>}
           </div>
-          <button onClick={() => photoInputRef.current?.click()}
-            disabled={isUploading}
-            className="flex items-center gap-2 bg-stone-900 text-white px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-stone-800 transition-colors disabled:opacity-50">
-            {isUploading ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
-            {isUploading ? 'Processing…' : 'Add Photo'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setShowCamera(true)}
+              className="flex items-center gap-2 bg-gray-900 text-white px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-gray-800 transition-colors">
+              <Camera size={14} /> Take photo
+            </button>
+            <button onClick={() => photoInputRef.current?.click()}
+              disabled={isUploading}
+              className="flex items-center gap-2 bg-white border border-gray-200 text-gray-600 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider hover:border-gray-300 transition-colors disabled:opacity-50">
+              {isUploading ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+              {isUploading ? 'Saving…' : 'Upload'}
+            </button>
+          </div>
           <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhoto} />
+          {/* Fallback when the in-site camera can't open: the phone camera, whose photo is not kept in the gallery either */}
+          <input ref={phoneCameraRef} type="file" accept="image/*" capture="user" className="hidden" onChange={handlePhoto} />
         </div>
 
         {photos.length === 0 ? (
-          <button onClick={() => photoInputRef.current?.click()}
-            className="w-full h-44 border-2 border-dashed border-stone-200 rounded-2xl flex flex-col items-center justify-center gap-3 text-stone-300 hover:border-amber-300 hover:text-amber-400 transition-all">
+          <button onClick={() => setShowCamera(true)}
+            className="w-full h-44 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center gap-3 text-gray-300 hover:border-amber-300 hover:text-amber-400 transition-all">
             <Camera size={32} strokeWidth={1.5} />
-            <p className="text-sm font-medium">Tap to upload your first progress photo</p>
+            <p className="text-sm font-medium">Tap to take your first progress photo</p>
           </button>
         ) : (
           <>
@@ -452,25 +475,25 @@ export default function ProgressPage() {
               {photos.map((photo, i) => (
                 <div key={photo.id} className="flex-shrink-0 w-40 space-y-2">
                   {/* Date label */}
-                  <p className="text-[10px] font-black uppercase tracking-wider text-stone-500 text-center">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500 text-center">
                     {new Date(photo.date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })}
                   </p>
                   {/* Photo card */}
                   <div className="relative rounded-2xl overflow-hidden" style={{ aspectRatio: '3/4' }}>
                     <img
-                      src={photo.dataUrl} alt="Progress"
+                      src={photo.src} alt="Progress"
                       className="w-full h-full object-cover cursor-pointer hover:scale-105 transition-transform duration-300"
                       onClick={() => setLightboxIdx(i)}
                     />
-                    {/* Delete button — always visible */}
+                    {/* Delete button, always visible */}
                     <button
                       onClick={e => { e.stopPropagation(); deletePhoto(photo.id); }}
-                      className="absolute top-2 right-2 w-7 h-7 bg-stone-900/70 hover:bg-red-500 text-white rounded-full flex items-center justify-center transition-colors shadow-lg"
+                      className="absolute top-2 right-2 w-7 h-7 bg-gray-900/70 hover:bg-red-500 text-white rounded-full flex items-center justify-center transition-colors shadow-lg"
                     >
                       <X size={12} />
                     </button>
                     {/* Expand hint */}
-                    <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-stone-900/60 to-transparent p-2 pointer-events-none">
+                    <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-gray-900/60 to-transparent p-2 pointer-events-none">
                       <p className="text-[9px] text-white/70 font-bold text-center uppercase tracking-wider">tap to expand</p>
                     </div>
                   </div>
@@ -479,9 +502,9 @@ export default function ProgressPage() {
 
               {/* Add more */}
               <div className="flex-shrink-0 w-40 space-y-2">
-                <p className="text-[10px] font-black uppercase tracking-wider text-transparent select-none">·</p>
-                <button onClick={() => photoInputRef.current?.click()}
-                  className="w-full border-2 border-dashed border-stone-200 rounded-2xl flex flex-col items-center justify-center gap-2 text-stone-300 hover:border-amber-300 hover:text-amber-400 transition-all"
+                <p className="text-[10px] font-bold uppercase tracking-wider text-transparent select-none">·</p>
+                <button onClick={() => setShowCamera(true)}
+                  className="w-full border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center gap-2 text-gray-300 hover:border-amber-300 hover:text-amber-400 transition-all"
                   style={{ aspectRatio: '3/4' }}>
                   <Plus size={22} />
                   <p className="text-[10px] font-bold uppercase tracking-wider">Add</p>
@@ -489,46 +512,66 @@ export default function ProgressPage() {
               </div>
             </div>
 
-            {/* AI Analyze button */}
-            {photos.length >= 2 && (
+            {/* Before / After compare */}
+            {afterCandidates.length >= 1 && (
               <div className="mt-6 space-y-4">
                 <button
-                  onClick={analyzeWithAI}
-                  disabled={isAnalyzing}
-                  className="w-full flex items-center justify-center gap-3 py-4 rounded-2xl bg-gradient-to-r from-stone-900 to-stone-700 text-white font-bold text-sm uppercase tracking-widest hover:from-stone-800 hover:to-stone-600 transition-all shadow-lg disabled:opacity-60"
+                  onClick={() => { setShowComparison(v => !v); setCompareAfterIdx(afterCandidates.length - 1); }}
+                  className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-xl bg-gray-900 text-white font-semibold text-sm uppercase tracking-wider hover:bg-gray-800 transition-all"
                 >
-                  {isAnalyzing ? (
-                    <><Loader2 size={16} className="animate-spin" /> Analyzing your transformation…</>
-                  ) : (
-                    <><Sparkles size={16} className="text-amber-400" /> Analyze Progress with AI</>
-                  )}
+                  <GitCompare size={15} className="text-amber-400" />
+                  {showComparison ? 'Hide Comparison' : 'Before / After'}
                 </button>
-                <p className="text-center text-[10px] text-stone-400 font-medium">
-                  Compares your oldest and most recent photo using Gemini Vision
-                </p>
 
-                {/* Analysis result */}
                 <AnimatePresence>
-                  {aiAnalysis && (
+                  {showComparison && beforePhoto && (
                     <motion.div
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      className="bg-stone-50 border border-stone-200 rounded-2xl p-6 space-y-3"
+                      exit={{ opacity: 0, y: 4 }}
+                      className="space-y-4"
                     >
-                      <div className="flex items-center gap-2">
-                        <Sparkles size={14} className="text-amber-500" />
-                        <p className="text-xs font-black uppercase tracking-widest text-stone-500">AI Analysis</p>
+                      {/* After photo selector */}
+                      {afterCandidates.length > 1 && (
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 flex-shrink-0">Compare with:</span>
+                          {afterCandidates.map((p, i) => (
+                            <button
+                              key={p.id}
+                              onClick={() => setCompareAfterIdx(i)}
+                              className={`flex-shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-lg border transition-all ${
+                                compareAfterIdx === i
+                                  ? 'bg-gray-900 text-white border-gray-900'
+                                  : 'bg-white text-gray-500 border-gray-200 hover:border-amber-300'
+                              }`}
+                            >
+                              {new Date(p.date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Side-by-side photos */}
+                      <div className="grid grid-cols-2 gap-3">
+                        {[
+                          { label: 'Before', photo: beforePhoto },
+                          { label: 'After', photo: afterCandidates[compareAfterIdx ?? afterCandidates.length - 1] }
+                        ].map(({ label, photo }) => (
+                          <div key={label} className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                                label === 'Before' ? 'bg-gray-100 text-gray-500' : 'bg-amber-100 text-amber-700'
+                              }`}>{label}</span>
+                              <span className="text-[10px] text-gray-400 font-medium">
+                                {new Date(photo.date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                              </span>
+                            </div>
+                            <div className="rounded-xl overflow-hidden border border-gray-100" style={{ aspectRatio: '3/4' }}>
+                              <img src={photo.src} alt={label} className="w-full h-full object-cover" />
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                      <p className="text-stone-700 leading-relaxed font-medium">{aiAnalysis}</p>
-                      <button onClick={() => setAiAnalysis(null)} className="text-xs text-stone-400 hover:text-stone-600 font-bold">Dismiss</button>
-                    </motion.div>
-                  )}
-                  {aiError && (
-                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                      className="bg-red-50 border border-red-200 rounded-2xl p-4 text-red-600 text-sm font-medium flex items-center justify-between">
-                      {aiError}
-                      <button onClick={() => setAiError(null)} className="text-red-400 hover:text-red-600"><X size={14} /></button>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -540,32 +583,32 @@ export default function ProgressPage() {
 
       {/* History */}
       {sorted.length > 0 && (
-        <div className="bg-white rounded-[2rem] p-6 md:p-8 border border-stone-100 shadow-sm">
-          <h3 className="font-serif text-xl mb-6">History</h3>
+        <div className="bg-white rounded-xl p-6 md:p-8 border border-gray-100 shadow-sm">
+          <h3 className="font-semibold text-xl mb-6">History</h3>
           <div className="space-y-1 max-h-80 overflow-y-auto pr-1">
             {[...sorted].reverse().map(entry => {
               const idx = sorted.findIndex(e => e.id === entry.id);
               const prev = sorted[idx - 1];
               const diff = prev ? entry.weight - prev.weight : null;
               return (
-                <div key={entry.id} className="flex items-center justify-between py-3 px-4 rounded-xl hover:bg-stone-50 transition-colors">
+                <div key={entry.id} className="flex items-center justify-between py-3 px-4 rounded-xl hover:bg-gray-50 transition-colors">
                   <div className="flex items-center gap-4">
                     <div className="text-center min-w-[52px]">
-                      <p className="text-xs font-bold text-stone-500">
+                      <p className="text-xs font-bold text-gray-500">
                         {new Date(entry.date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
                       </p>
-                      <p className="text-[10px] text-stone-300 font-medium">{new Date(entry.date + 'T00:00:00').getFullYear()}</p>
+                      <p className="text-[10px] text-gray-300 font-medium">{new Date(entry.date + 'T00:00:00').getFullYear()}</p>
                     </div>
-                    <p className="text-xl font-black text-stone-900">{entry.weight} <span className="text-sm font-bold text-stone-400">kg</span></p>
+                    <p className="text-xl font-bold text-gray-900">{entry.weight} <span className="text-sm font-bold text-gray-400">kg</span></p>
                     {diff != null && (
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${diff < 0 ? 'bg-emerald-50 text-emerald-600' : diff > 0 ? 'bg-red-50 text-red-400' : 'bg-stone-50 text-stone-400'}`}>
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${diff < 0 ? 'bg-emerald-50 text-emerald-600' : diff > 0 ? 'bg-red-50 text-red-400' : 'bg-gray-50 text-gray-400'}`}>
                         {diff > 0 ? '+' : ''}{diff.toFixed(1)} kg
                       </span>
                     )}
-                    {entry.note && <p className="text-xs text-stone-400 italic hidden sm:block">{entry.note}</p>}
+                    {entry.note && <p className="text-xs text-gray-400 italic hidden sm:block">{entry.note}</p>}
                   </div>
                   <button onClick={() => deleteEntry(entry.id)}
-                    className="text-stone-200 hover:text-red-400 transition-colors p-2 rounded-lg hover:bg-red-50">
+                    className="text-gray-200 hover:text-red-400 transition-colors p-2 rounded-lg hover:bg-red-50">
                     <Trash2 size={14} />
                   </button>
                 </div>
@@ -573,6 +616,15 @@ export default function ProgressPage() {
             })}
           </div>
         </div>
+      )}
+
+      {/* In-site camera for the daily photo */}
+      {showCamera && (
+        <ProgressCamera
+          onCapture={blob => { setShowCamera(false); savePhoto(blob); }}
+          onClose={() => setShowCamera(false)}
+          onUsePhoneCamera={() => { setShowCamera(false); phoneCameraRef.current?.click(); }}
+        />
       )}
 
       {/* Lightbox */}
