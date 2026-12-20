@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { CalendarRange } from 'lucide-react';
 import {
-  mondayOf, addDays, formatDay, weekLabel,
+  FIRST_WEEK, mondayOf, addDays, formatDay, weekLabel,
   readCurrentWeek, loadHistory, summarizeDays, summarizeSteps, fetchStepsByDate,
 } from './weeklyLog';
 
@@ -20,7 +20,7 @@ function Change({ now, before, goodWhenUp }) {
   );
 }
 
-function Cell({ value, unit, days, before, goodWhenUp }) {
+function Cell({ value, unit, days, before, goodWhenUp, note }) {
   return (
     <div className="text-right">
       <p className="text-sm font-bold text-gray-900 tabular-nums">
@@ -29,6 +29,7 @@ function Cell({ value, unit, days, before, goodWhenUp }) {
       </p>
       <Change now={value} before={before} goodWhenUp={goodWhenUp} />
       {days > 0 && days < 7 && <span className="block text-[9px] font-medium text-gray-300">{days} d</span>}
+      {note && <span className="block text-[9px] font-bold text-sky-600">{note}</span>}
     </div>
   );
 }
@@ -49,13 +50,17 @@ export default function WeeklyAveragesCard() {
     };
   }, []);
 
+  // Nothing before the week tracking started.
+  const oldestShown = addDays(currentMonday, -7 * (WEEKS_SHOWN - 1));
+  const from = oldestShown < FIRST_WEEK ? FIRST_WEEK : oldestShown;
+
   useEffect(() => {
     let cancelled = false;
-    fetchStepsByDate(addDays(currentMonday, -7 * (WEEKS_SHOWN - 1)), addDays(currentMonday, 6)).then((byDate) => {
+    fetchStepsByDate(from, addDays(currentMonday, 6)).then((byDate) => {
       if (!cancelled) setSteps(byDate);
     });
     return () => { cancelled = true; };
-  }, [currentMonday]);
+  }, [from, currentMonday]);
 
   // Newest first. This week always shows; older weeks only when something was logged.
   const rows = useMemo(() => {
@@ -63,7 +68,7 @@ export default function WeeklyAveragesCard() {
       const weekStart = addDays(currentMonday, -7 * i);
       return { weekStart, ...summarizeDays(history[weekStart]?.days), steps: summarizeSteps(steps, weekStart) };
     });
-    return all.filter((r, i) => i === 0 || r.calories.days || r.protein.days || r.steps.days);
+    return all.filter((r, i) => r.weekStart >= FIRST_WEEK && (i === 0 || r.calories.days || r.protein.days || r.steps.days));
   }, [history, steps, currentMonday]);
 
   const byWeek = Object.fromEntries(rows.map((r) => [r.weekStart, r]));
@@ -97,15 +102,18 @@ export default function WeeklyAveragesCard() {
               </div>
               <Cell value={r.calories.avg} unit="kcal" days={r.calories.days} before={prev?.calories.avg} goodWhenUp={null} />
               <Cell value={r.protein.avg} unit="g" days={r.protein.days} before={prev?.protein.avg} goodWhenUp />
-              <Cell value={r.steps.avg} days={r.steps.days} before={prev?.steps.avg} goodWhenUp />
+              <Cell value={r.steps.avg} days={r.steps.days} before={prev?.steps.avg} goodWhenUp
+                note={r.steps.today != null ? (r.steps.today ? `today ${r.steps.today.toLocaleString()} so far` : 'today not synced yet') : null} />
             </div>
           );
         })}
       </div>
 
       <p className="mt-4 text-[11px] text-gray-400 leading-relaxed">
-        Calories and protein come from Weekly Calories, steps from the last count synced each day.
-        Each average only counts the days with a value (shown as &quot;5 d&quot; when the week is not complete).
+        Tracking starts with the week of 21 Dec. Calories and protein come from Weekly Calories.
+        Steps use each day&apos;s last count of the evening, so a day joins the average once it is over;
+        today&apos;s running count shows as &quot;so far&quot;. Averages only count days with a value
+        (&quot;5 d&quot; when the week is not complete).
       </p>
     </div>
   );

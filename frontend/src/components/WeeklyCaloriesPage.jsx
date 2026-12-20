@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Target, CheckCircle2, Circle, RotateCcw, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Footprints } from 'lucide-react';
 import {
-  DAY_ORDER, mondayOf, addDays, emptyDays, formatDay, weekLabel,
+  DAY_ORDER, FIRST_WEEK, isoDate, mondayOf, addDays, emptyDays, formatDay, weekLabel,
   readCurrentWeek, writeCurrentWeek, loadHistory, saveHistoryWeek,
   summarizeDays, summarizeSteps, fetchStepsByDate,
 } from './weeklyLog';
@@ -44,7 +44,9 @@ function freshWeek() {
   return { dailyTarget: '', weekStart: mondayOf(), days: emptyDays() };
 }
 
-function AverageTile({ label, value, unit, days, tone }) {
+const overDays = (days) => `over ${days} day${days > 1 ? 's' : ''}`;
+
+function AverageTile({ label, value, unit, caption, note, tone }) {
   return (
     <div className={`rounded-xl px-3 py-3 text-center ${tone}`}>
       <p className="text-[10px] font-bold uppercase tracking-wider opacity-70">{label}</p>
@@ -52,7 +54,8 @@ function AverageTile({ label, value, unit, days, tone }) {
         {value != null ? value.toLocaleString() : '-'}
         {value != null && unit && <span className="text-xs font-bold opacity-60"> {unit}</span>}
       </p>
-      <p className="text-[10px] font-medium opacity-60 mt-0.5">{days ? `over ${days} day${days > 1 ? 's' : ''}` : 'nothing logged'}</p>
+      <p className="text-[10px] font-medium opacity-60 mt-0.5">{caption}</p>
+      {note && <p className="text-[10px] font-bold opacity-80 mt-0.5">{note}</p>}
     </div>
   );
 }
@@ -122,8 +125,10 @@ export default function WeeklyCaloriesPage() {
   const stepAverage = summarizeSteps(steps, viewWeek);
 
   // Weeks you can step back to: any saved week, and always the one before this one, so a late
-  // Sunday entry can still be made on Monday.
+  // Sunday entry can still be made on Monday. Never before the week tracking started.
   const oldestWeek = [addDays(currentMonday, -7), ...Object.keys(history)].sort()[0];
+  const firstWeek = oldestWeek < FIRST_WEEK ? FIRST_WEEK : oldestWeek;
+  const today = isoDate(new Date());
 
   // Applies a change to the week on screen. The current week is re-read first so a meal logged
   // elsewhere a moment ago is not overwritten.
@@ -193,7 +198,7 @@ export default function WeeklyCaloriesPage() {
       <div className="flex items-center justify-between bg-white border border-gray-100 rounded-xl px-2 py-2 shadow-sm">
         <button
           onClick={() => setViewWeek(w => addDays(w, -7))}
-          disabled={viewWeek <= oldestWeek}
+          disabled={viewWeek <= firstWeek}
           className="p-2 rounded-lg text-gray-500 hover:bg-gray-50 disabled:opacity-20"
           aria-label="Previous week"
         >
@@ -220,10 +225,19 @@ export default function WeeklyCaloriesPage() {
           <p className="text-[10px] font-medium text-gray-400">Saved in Progress, week by week</p>
         </div>
         <div className="grid grid-cols-3 gap-2">
-          <AverageTile label="Calories" value={averages.calories.avg} unit="kcal" days={averages.calories.days} tone="bg-amber-50 text-amber-900" />
-          <AverageTile label="Protein" value={averages.protein.avg} unit="g" days={averages.protein.days} tone="bg-emerald-50 text-emerald-900" />
-          <AverageTile label="Steps" value={stepAverage.avg} days={stepAverage.days} tone="bg-sky-50 text-sky-900" />
+          <AverageTile label="Calories" value={averages.calories.avg} unit="kcal" tone="bg-amber-50 text-amber-900"
+            caption={averages.calories.days ? overDays(averages.calories.days) : 'nothing logged'} />
+          <AverageTile label="Protein" value={averages.protein.avg} unit="g" tone="bg-emerald-50 text-emerald-900"
+            caption={averages.protein.days ? overDays(averages.protein.days) : 'nothing logged'} />
+          <AverageTile label="Steps" value={stepAverage.avg} tone="bg-sky-50 text-sky-900"
+            caption={stepAverage.days ? `${overDays(stepAverage.days)} done` : stepAverage.today != null ? 'no full day yet' : 'nothing synced'}
+            note={stepAverage.today ? `today ${stepAverage.today.toLocaleString()} so far` : null} />
         </div>
+        {stepAverage.today != null && (
+          <p className="text-[10px] text-gray-400">
+            Steps: a day counts in the average once it is over, with its last count of the evening.
+          </p>
+        )}
       </div>
 
       {/* Daily Target Card */}
@@ -366,7 +380,9 @@ export default function WeeklyCaloriesPage() {
                   </p>
                   <p className={`mt-1 flex items-center gap-1 text-[11px] font-bold ${daySteps ? 'text-sky-600' : 'text-gray-300'}`}>
                     <Footprints size={11} />
-                    {daySteps ? daySteps.toLocaleString() : 'no steps'}
+                    {daySteps
+                      ? `${daySteps.toLocaleString()}${date === today ? ' so far' : ''}`
+                      : date > today ? '' : date === today ? 'not synced yet' : 'no steps'}
                   </p>
                 </div>
 

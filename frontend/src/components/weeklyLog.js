@@ -9,6 +9,10 @@ export const HISTORY_KEY = 'fitmeal_weekly_history';
 
 export const DAY_ORDER = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
+// Weekly tracking starts with the week of 21 Dec 2026 (Cyril's choice): earlier weeks only
+// held partial data, so they are removed from the history and never listed.
+export const FIRST_WEEK = '2026-12-21';
+
 // Local-time YYYY-MM-DD (no UTC drift).
 export function isoDate(d) {
   const y = d.getFullYear();
@@ -41,7 +45,12 @@ function readJSON(key) {
 
 export function loadHistory() {
   const h = readJSON(HISTORY_KEY);
-  return h && typeof h === 'object' ? h : {};
+  if (!h || typeof h !== 'object') return {};
+  const kept = Object.fromEntries(Object.entries(h).filter(([week]) => week >= FIRST_WEEK));
+  if (Object.keys(kept).length !== Object.keys(h).length) {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(kept)); } catch { /* read-only storage: still hidden */ }
+  }
+  return kept;
 }
 
 // Totals only: the meal items stay with the current week, so the history stays small.
@@ -55,6 +64,7 @@ function trimDays(days = {}) {
 }
 
 export function saveHistoryWeek(weekStart, entry) {
+  if (weekStart < FIRST_WEEK) return;
   const history = loadHistory();
   history[weekStart] = { dailyTarget: entry.dailyTarget ?? '', days: trimDays(entry.days) };
   try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* storage full: the current week still saves */ }
@@ -97,8 +107,13 @@ export function summarizeDays(days = {}) {
   return { calories: average(read('calories')), protein: average(read('protein')) };
 }
 
-export function summarizeSteps(stepsByDate, weekStart) {
-  return average(Array.from({ length: 7 }, (_, i) => stepsByDate[addDays(weekStart, i)] || 0));
+// A day's steps count once the day is over: its last sync of the evening is the final number.
+// Until then today's count is a running total that would pull the average down, so it is
+// returned on its own as `today` (null when today is not in that week).
+export function summarizeSteps(stepsByDate, weekStart, today = isoDate(new Date())) {
+  const dates = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const finished = average(dates.filter((d) => d < today).map((d) => stepsByDate[d] || 0));
+  return { ...finished, today: dates.includes(today) ? (stepsByDate[today] || 0) : null };
 }
 
 // The last step count synced for each day between two dates: { 'YYYY-MM-DD': steps }.
