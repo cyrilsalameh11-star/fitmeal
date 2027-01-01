@@ -283,6 +283,14 @@ const FAVOURITES = [
     skip: 'Treating it as a protein meal: it isn\'t (14 g). That\'s why dinner that day is the big one, 4 steaks hachés + 125 g allumettes, with a bar at 16:30.',
   },
   {
+    // Estimate: honey mustard chicken ~190, red rice ~140, BBQ tortilla chips ~100, chipotle caesar ~100
+    // (The Salad Project UK listing: 101 kcal), parmesan ~60, greens + tomatoes + cucumber ~55.
+    icon: Salad, name: 'Slop bowl (The Salad Project)', when: 'Work lunch, in place of Famille or Mr. Guardian',
+    order: 'Your custom bowl: kale, red rice, romaine, cherry tomatoes, cucumber, BBQ tortilla chips, parmesan, honey mustard chicken, chipotle caesar dressing',
+    numbers: '≈ 650 kcal · 40 g protein (estimate, the dressing is ~100 of it)',
+    skip: 'Extra chips or a 2nd dressing (~100 kcal each). Dinner that day: on a Guardian day, no 16:30 bar and 3 steaks; on a Famille day, the 125 g allumettes + sriracha come back. Both land ~1,420.',
+  },
+  {
     icon: Hamburger, name: "McDonald's", when: 'Lunch on a gym day (Wednesday)',
     order: 'Double Cheese + small fries & 1 sauce tartare, OR Double Cheese + 4 Chicken McNuggets. Coke Zero either way',
     numbers: 'Fries ≈ 760 kcal · 29 g P  |  Nuggets ≈ 620 kcal · 35 g P',
