@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Target, Flame, CalendarDays, Utensils, Pizza, Drumstick, Coffee, Moon,
   Footprints, Dumbbell, TrendingDown, Brain, Scale, ExternalLink, CheckCircle2,
-  XCircle, ChefHat, Sandwich, Info, Candy, Salad, Hamburger, CookingPot,
+  XCircle, Beef, Droplet, Sandwich, Info, Candy, Salad, Hamburger, CookingPot,
   ArrowRight, ArrowDown, ZoomIn, Circle, Youtube,
 } from 'lucide-react';
 
@@ -15,17 +15,16 @@ const FOOD = {
   coffee:   { name: '3-in-1 coffee sachet',                  kcal: 70,  p: 1,  c: 12, f: 2 },
   biscuit:  { name: 'Chocolate digestive',                   kcal: 85,  p: 1,  c: 11, f: 4 },
   bar:      { name: 'Protein bar (15 g protein)',            kcal: 150, p: 15, c: 13, f: 5 },
-  crispy:   { name: 'Oven crispy chicken (200 g breast)',     kcal: 377, p: 50, c: 21, f: 8 },
-  crispyXL: { name: 'Oven crispy chicken (250 g breast)',     kcal: 450, p: 62, c: 25, f: 8 },
-  crispy3:  { name: 'Oven crispy chicken (300 g breast)',     kcal: 505, p: 73, c: 25, f: 9 },
+  // Charal-type label: 125 kcal, 20 g protein, 5 g fat per 100 g (raw weight).
+  steak:    { name: 'Steak haché 5% MG (100 g)',             kcal: 125, p: 20, c: 0,  f: 5 },
+  // Heinz label: 571 kcal per 100 g (60% fat), so 1 tbsp = 15 g.
+  sriracha: { name: 'Heinz Mayo Sriracha, 1 tbsp (15 g)',    kcal: 85,  p: 0,  c: 1,  f: 9 },
   nuggets:  { name: '4 Chicken McNuggets',                    kcal: 170, p: 9,  c: 10, f: 10 },
-  allumettes: { name: 'Oven allumettes (250 g)',             kcal: 343, p: 7.5, c: 55, f: 10 },
-  allumettesHalf: { name: 'Oven allumettes (125 g)',         kcal: 172, p: 3.75, c: 27.5, f: 5 },
-  saladPlain: { name: 'Side salad, lemon, no oil',           kcal: 20,  p: 1,  c: 4,  f: 0 },
+  allumettes: { name: 'McCain allumettes au four (250 g)',   kcal: 343, p: 7.5, c: 55, f: 10 },
+  allumettesHalf: { name: 'McCain allumettes au four (125 g)', kcal: 172, p: 3.75, c: 27.5, f: 5 },
   // Cyril's own logged values from the Food Scanner.
   famille:  { name: 'Famille sandwich',                      kcal: 850, p: 49, c: 73, f: 39 },
   guardian: { name: 'Mr. Guardian salad',                    kcal: 410, p: 14, c: 40, f: 21 },
-  salad:    { name: 'Side salad + 1 tsp olive oil',          kcal: 60,  p: 1,  c: 4,  f: 5 },
   dcheese:  { name: "McDonald's Double Cheese",              kcal: 450, p: 26, c: 33, f: 23 },
   fries:    { name: "McDonald's small fries",                kcal: 230, p: 3,  c: 29, f: 11 },
   tartare:  { name: 'Sauce tartare, 1 portion',              kcal: 80,  p: 0,  c: 2,  f: 8 },
@@ -76,8 +75,9 @@ const DAYS = {
       ['7:50', 'Coffee + post-workout', [['coffee', 1], ['biscuit', 2], ['bar', 2]]],
       ['12:30', 'Lunch: the McDo order', [['dcheese', 1], ['nuggets', 1], ['zero', 1]],
         [['dcheese', 1], ['fries', 1], ['tartare', 1], ['zero', 1]]],
-      ['20:00', 'Dinner', [['crispyXL', 1], ['salad', 1]]],
+      ['20:00', 'Dinner: steaks + allumettes', [['steak', 2], ['allumettesHalf', 1], ['sriracha', 1]]],
     ],
+    note: 'Took the fries instead of the nuggets at lunch? Then skip the allumettes tonight: the day stays at ~1,635.',
   },
   sat: {
     tab: 'Saturday', type: 'training', title: 'Gym 9:00 + pizza night',
@@ -85,7 +85,7 @@ const DAYS = {
       ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 1]]],
       ['9:00', 'Gym: Lower body + abs (45 min)', []],
       ['10:30', 'Post-workout', [['bar', 2]]],
-      ['13:30', 'Lunch', [['crispyXL', 1], ['salad', 1]]],
+      ['13:30', 'Lunch: steaks (no allumettes at lunch)', [['steak', 3], ['sriracha', 1]]],
       ['20:30', 'Pizza night: 3 slices', [['pizza', 3], ['zero', 1]]],
     ],
   },
@@ -95,7 +95,7 @@ const DAYS = {
       ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 2]]],
       ['10:00', 'Gym: Upper body (45 min)', []],
       ['11:30', 'Post-workout', [['bar', 2]]],
-      ['14:00', 'Lunch', [['crispy', 1], ['salad', 1]]],
+      ['14:00', 'Lunch: steaks', [['steak', 3], ['sriracha', 1]]],
       ['19:30', 'Dinner: the occasional KFC', [['tender', 3], ['zero', 1]]],
       ['21:30', 'Sunday night treat', [['chips', 1], ['magnum', 1]]],
     ],
@@ -105,15 +105,16 @@ const DAYS = {
     meals: [
       ['7:30', 'Coffee (no biscuit today, the sandwich is big)', [['coffee', 1]]],
       ['12:30', 'Lunch at work: Famille', [['famille', 1]]],
-      ['20:00', 'Dinner: no fries tonight, the sandwich had the carbs', [['crispyXL', 1], ['saladPlain', 1]]],
+      ['20:00', 'Dinner: steaks, no allumettes tonight (the sandwich had the carbs)', [['steak', 3], ['sriracha', 1]]],
     ],
   },
   guardian: {
     tab: 'Mr. Guardian day', type: 'rest', title: 'Work day · Mr. Guardian lunch (e.g. Tue & Fri)',
     meals: [
-      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
+      ['7:30', 'Coffee (no biscuit today, you get 2 bars instead)', [['coffee', 1]]],
       ['12:30', 'Lunch at work: Mr. Guardian', [['guardian', 1]]],
-      ['20:00', 'Dinner: the big one, the salad was light', [['crispy3', 1], ['allumettesHalf', 1]]],
+      ['16:30', 'Snack: the salad was light on protein', [['bar', 1]]],
+      ['20:00', 'Dinner: the big one, steaks + allumettes', [['steak', 3], ['allumettesHalf', 1], ['sriracha', 1]]],
       ['22:00', 'Evening', [['bar', 1]]],
     ],
   },
@@ -123,14 +124,14 @@ const DAYS = {
       ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
       ['13:00', 'Lunch: McDo, the nuggets order', [['dcheese', 1], ['nuggets', 1], ['zero', 1]]],
       ['16:30', 'Snack', [['bar', 1]]],
-      ['20:00', 'Dinner', [['crispyXL', 1], ['saladPlain', 1]]],
+      ['20:00', 'Dinner: steaks', [['steak', 3], ['sriracha', 1]]],
     ],
   },
   lebanese: {
     group: 'event', tab: 'Lebanese family dinner', type: 'event', title: 'Family dinner · mezze & grills',
     meals: [
-      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
-      ['12:30', 'Light lunch: save room for tonight', [['crispy', 1], ['saladPlain', 1]]],
+      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 2]]],
+      ['12:30', 'Light lunch: save room for tonight', [['steak', 2], ['sriracha', 1]]],
       ['20:30', 'Family dinner: your plate', [['taouk', 1], ['tabbouleh', 1], ['fattoush', 1], ['hummus', 1], ['libBread', 1], ['baklava1', 1]]],
     ],
     note: 'Fill your plate in this order: grill and salads first, mezze second, bread last.',
@@ -159,7 +160,7 @@ const DAYS = {
     group: 'event', tab: 'Christmas', type: 'christmas', title: 'Christmas dinner · a maintenance day',
     meals: [
       ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
-      ['13:00', 'Light lunch', [['crispy', 1], ['saladPlain', 1]]],
+      ['13:00', 'Light lunch', [['steak', 2], ['sriracha', 1]]],
       ['20:30', 'Christmas dinner', [['xmasStart', 1], ['turkey', 1], ['hashweh', 1], ['buche', 1], ['wine', 1]]],
     ],
     note: 'Christmas is a maintenance day (2,000, your maintenance), not a deficit day. One day at maintenance can\'t undo a week. Back to the normal plan the next morning, no "detox".',
@@ -176,7 +177,7 @@ const DAYS = {
       ['9:00', 'Gym (45 min)', []],
       ['11:30', 'Brunch', [['eggs', 1], ['toast', 1], ['pancake', 1]]],
       ['16:30', 'Snack', [['bar', 1]]],
-      ['20:00', 'Dinner', [['crispy', 1], ['saladPlain', 1]]],
+      ['20:00', 'Dinner: steaks', [['steak', 3], ['sriracha', 1]]],
     ],
     note: 'Brunch replaces breakfast and lunch. Have it after the gym and it doubles as your post-workout meal. If it lands on a Saturday, pizza night moves to another evening that week.',
     guide: {
@@ -202,13 +203,13 @@ const FAVOURITES = [
     icon: Sandwich, name: 'Famille sandwich', when: 'Work lunch, about 2 days a week',
     order: 'Your usual Famille sandwich',
     numbers: '850 kcal · 49 g protein (your logged numbers)',
-    skip: 'Fries at dinner and the morning biscuit that day. The sandwich is 850 kcal on its own, so dinner is chicken + salad.',
+    skip: 'Allumettes at dinner and the morning biscuit that day. The sandwich is 850 kcal on its own, so dinner is just 3 steaks hachés + your sauce.',
   },
   {
     icon: Salad, name: 'Mr. Guardian salad', when: 'Work lunch, the other work days',
     order: 'Your usual Mr. Guardian salad',
     numbers: '410 kcal · 14 g protein (your logged numbers)',
-    skip: 'Treating it as a protein meal: it isn\'t. That\'s why dinner that day is the big one, 300 g chicken + 125 g allumettes.',
+    skip: 'Treating it as a protein meal: it isn\'t (14 g). That\'s why dinner that day is the big one, 3 steaks hachés + 125 g allumettes, with a bar at 16:30 and at 22:00.',
   },
   {
     icon: Hamburger, name: "McDonald's", when: 'Lunch on a gym day (Wednesday)',
@@ -235,16 +236,22 @@ const FAVOURITES = [
     skip: 'Bars under 12 g protein or over 220 kcal: that\'s a chocolate bar with a gym label.',
   },
   {
-    icon: ChefHat, name: 'Crispy chicken at home', when: 'Your default dinner',
-    order: '200-300 g chicken breast, egg white, 25-30 g crushed cornflakes, oil spray. Oven at 220°C on a rack or baking paper, 20-25 min, flip halfway',
-    numbers: '200 g ≈ 375 kcal · 50 g P, 300 g ≈ 505 kcal · 73 g P',
-    skip: 'Deep frying. Same crunch, about a third of the fat of takeaway fried chicken.',
+    icon: Beef, name: 'Steak haché 5% MG', when: 'Your default lunch and dinner at home',
+    order: '2 or 3 steaks of 100 g. Oven at 200°C on baking paper, 10-12 min (about 15 from frozen), flip halfway. No oil needed',
+    numbers: '1 steak ≈ 125 kcal · 20 g P  |  3 steaks ≈ 375 kcal · 60 g P',
+    skip: '15% or 20% MG steaks: about 215-250 kcal per 100 g instead of 125. Check for "5%" on the pack. Steaks of 125-130 g count as ~160 kcal each.',
   },
   {
-    icon: CookingPot, name: 'Oven allumettes', when: 'With chicken on Mr. Guardian days',
-    order: '125 g (half your usual 250 g) in the oven, no extra oil. Same oven as the chicken, so they cook together',
+    icon: Droplet, name: 'Heinz Mayo Sriracha', when: 'Your sauce with the steaks',
+    order: '1 tablespoon (15 g) per meal. Measure it with a spoon, don\'t squeeze it straight onto the plate',
+    numbers: '1 tbsp ≈ 85 kcal · 9 g fat',
+    skip: 'Free-pouring: it\'s a real mayo (60% fat), so 3 squeezes can be 250 kcal, more than 2 steaks.',
+  },
+  {
+    icon: CookingPot, name: 'McCain allumettes au four', when: 'At dinner, not lunch',
+    order: '125 g (half your usual 250 g) in the oven, no extra oil. Same oven as the steaks, so dinner cooks in one go',
     numbers: '125 g ≈ 172 kcal  |  250 g ≈ 343 kcal',
-    skip: 'Allumettes on a Famille day or a McDo day: you\'ve already had your carbs (or fries) at lunch.',
+    skip: 'Allumettes on a Famille day, or after McDo fries at lunch: you\'ve already had your carbs (or fries) that day.',
   },
   {
     icon: Coffee, name: '3-in-1 coffee + chocolate digestives', when: 'Every day, around 7:30',
@@ -508,7 +515,7 @@ const COMPARE = [
           ['7:30', 'Coffee + a digestive = your pre-workout carbs', true],
           ['9:00', 'Gym, 45 min', true],
           ['10:30', '2 protein bars'],
-          ['13:30', 'Crispy chicken (250 g) + salad'],
+          ['13:30', '3 steaks hachés + sriracha mayo'],
           ['20:30', 'Pizza night, 3 slices', true],
         ]} />
         <Note>Matt's rice cakes + honey → your coffee + digestive. Same job: quick sugar before training.</Note>
@@ -526,7 +533,7 @@ const COMPARE = [
         ]} />
         <div className="flex justify-center my-2"><ArrowDown size={18} strokeWidth={2.5} className="text-amber-500" /></div>
         <div className="rounded-xl bg-gray-900 text-white px-3 py-2.5 text-center text-sm font-bold">
-          Same rule: dinner is chicken + salad, no fries
+          Same rule: dinner is 3 steaks hachés, no allumettes
         </div>
       </>
     ),
@@ -732,7 +739,7 @@ export default function LeanPlanPage() {
         </div>
         <ul className="mt-5 space-y-2 text-sm text-gray-600">
           <li><strong className="text-gray-900">Only 2 numbers to hit: calories and protein.</strong> Carbs and fat land wherever your food puts them. Just keep fat above ~45 g for your hormones.</li>
-          <li><strong className="text-gray-900">Protein ~115 g every day</strong> (about 1.7 g per kg): enough to keep your muscle while the fat comes off. Chicken and your protein bars carry it.</li>
+          <li><strong className="text-gray-900">Protein ~115 g every day</strong> (about 1.7 g per kg): enough to keep your muscle while the fat comes off. Steak haché (20 g per steak) and your protein bars carry it.</li>
           <li><strong className="text-gray-900">More food on gym days</strong>: it fuels the session, like Matt's pre-workout carbs.</li>
           <li>Weekly average ≈ <strong className="text-gray-900">1,500 kcal/day</strong>.</li>
         </ul>
