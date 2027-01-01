@@ -31,6 +31,11 @@ const FOOD = {
   fries:    { name: "McDonald's small fries",                kcal: 230, p: 3,  c: 29, f: 11 },
   tartare:  { name: 'Sauce tartare, 1 portion',              kcal: 80,  p: 0,  c: 2,  f: 8 },
   tender:   { name: 'KFC Tender (crispy strip)',             kcal: 125, p: 12, c: 7,  f: 6 },
+  // Sunday sandwich. Baguette tradition ~275 kcal / 8.5 g P per 100 g. Half rôtisserie chicken, meat + skin
+  // ~300 g (USDA figures): ~715 kcal, 82 g P, 41 g F. Aioli / toum ~100 kcal a tbsp (mostly oil).
+  baguette: { name: 'Baguette tradition (250 g)',            kcal: 690, p: 22, c: 142, f: 4 },
+  halfChicken: { name: 'Demi poulet rôti, meat + skin (~300 g)', kcal: 715, p: 82, c: 0, f: 41 },
+  aioli:    { name: 'Aioli or toum, 2 tbsp',                 kcal: 200, p: 0,  c: 1,  f: 22 },
   // Domino's pepperoni medium, classic crust: ~272 kcal / 11 g P per 100 g (FatSecret); a whole medium is ~550 g.
   pizza:    { name: 'Pepperoni pizza, the whole medium (~550 g)', kcal: 1500, p: 60, c: 185, f: 55 },
   chips:    { name: 'Chips, small bag (~27 g)',              kcal: 145, p: 2,  c: 14, f: 9 },
@@ -78,8 +83,9 @@ const TARGETS = {
   event:    { kcal: 1650, p: 105 },
   // Maintenance: one day there can't undo a week of deficit.
   christmas:{ kcal: 2000, p: 105 },
-  // Whole-pizza Saturday: the day sits at maintenance, the other six days make the deficit.
-  pizza:    { kcal: 2000, p: 115 },
+  // Weekend (whole pizza Saturday, baguette poulet rôti Sunday): the days sit around maintenance,
+  // Monday to Friday make the deficit.
+  weekend:  { kcal: 2000, p: 115 },
   // Japonais à volonté: a budget for the day, not a goal. ~1,100 over a gym day, once a week max.
   buffet:   { kcal: 2800, p: 115 },
 };
@@ -99,7 +105,7 @@ const DAYS = {
     note: 'Took the fries instead of the nuggets at lunch? Then skip the allumettes tonight: the day stays at ~1,620.',
   },
   sat: {
-    tab: 'Saturday', type: 'pizza', title: 'Gym 9:00 + pizza night (the whole pizza)',
+    tab: 'Saturday', type: 'weekend', title: 'Gym 9:00 + pizza night (the whole pizza)',
     meals: [
       ['7:30', 'Coffee #1 + vitamins (the 3-in-1 sugar is your pre-workout)', [['coffee', 1], ['vitD', 1], ['vitC', 1]]],
       ['9:00', 'Gym: Lower body + abs (45 min)', []],
@@ -108,20 +114,19 @@ const DAYS = {
       ['14:30', 'Coffee #2', [['coffee', 1]]],
       ['20:30', 'Pizza night: the whole medium', [['pizza', 1], ['zero', 1]]],
     ],
-    note: 'A whole medium pepperoni is ~1,500 kcal, so the rest of the day stays lean: no digestive, 1 bar after the gym, 2 steaks at lunch (the tuna pasta waits for a rest day). The day lands at ~2,040, right on your 2,000 maintenance: it doesn\'t put on fat, and the other six days make the deficit. Week average ~1,575 instead of ~1,525, still ~0.4 kg a week.',
+    note: 'A whole medium pepperoni is ~1,500 kcal, so the rest of the day stays lean: no digestive, 1 bar after the gym, 2 steaks at lunch (the tuna pasta waits for a rest day). The day lands at ~2,040, right on your 2,000 maintenance: it doesn\'t put on fat. Same idea on Sunday with the sandwich: the deficit comes from Monday to Friday.',
   },
   sun: {
-    tab: 'Sunday', type: 'training', title: 'Gym 10:00 + Sunday night treat',
+    tab: 'Sunday', type: 'weekend', title: 'Gym 10:00 + baguette poulet rôti + Sunday night treat',
     meals: [
-      ['7:30', 'Coffee #1 + vitamins, + B9 & B12 today', [['coffee', 1], ['vitD', 1], ['vitC', 1], ['vitB', 1], ['biscuit', 1]]],
+      ['7:30', 'Coffee #1 + vitamins, + B9 & B12 today', [['coffee', 1], ['vitD', 1], ['vitC', 1], ['vitB', 1]]],
       ['10:00', 'Gym: Upper body (45 min)', []],
       ['11:30', 'Post-workout', [['bar', 1]]],
-      ['14:00', 'Lunch: protein only, 6 tenders tonight', [['steak', 2]]],
-      ['15:00', 'Coffee #2', [['coffee', 1]]],
-      ['19:30', 'Dinner: KFC, 6 Tenders', [['tender', 6], ['zero', 1]]],
+      ['14:00', 'Coffee #2 (no lunch today: tonight\'s sandwich is two meals)', [['coffee', 1]]],
+      ['19:30', 'Dinner: baguette poulet rôti', [['baguette', 1], ['halfChicken', 1], ['aioli', 1], ['zero', 1]]],
       ['21:30', 'Sunday night treat', [['chips', 1], ['magnum', 1]]],
     ],
-    note: '6 Tenders tonight, so lunch is 2 steaks instead of the tuna pasta: the day stays at ~1,680 with the chips and the Magnum. Wingstop instead of KFC? Their tenders are bigger (~140 kcal each) and the dip adds more, so skip the chips that night: the day ends ~100 over, no big deal.',
+    note: 'A whole baguette tradition with a demi poulet rôti and aioli or toum is ~1,600 kcal and ~104 g of protein on its own, as big as the pizza. So the rest of the day stays light: no digestive, 1 bar after the gym, no lunch. With the chips and the Magnum the day lands at ~2,200, a bit above your 2,000 maintenance. Lighter options: 1 tbsp of sauce (-100), the treat on another night (-305), or half the baguette (-345).',
   },
   famille: {
     tab: 'Famille day', type: 'rest', title: 'Work day · Famille lunch (e.g. Mon & Thu)',
@@ -193,7 +198,7 @@ const DAYS = {
       ['14:30', 'Coffee #2', [['coffee', 1]]],
       ['20:30', 'Sushi night', [['sushi18', 1], ['soySweet', 1], ['zero', 1]]],
     ],
-    note: 'Pick the night that suits you: Friday, Saturday or Sunday. It replaces that night\'s dinner (pizza on Saturday, KFC + the chips and Magnum on Sunday, steaks + allumettes on Friday). Keep lunch light and protein-first like here, and the week stays on track.',
+    note: 'Pick the night that suits you: Friday, Saturday or Sunday. It replaces that night\'s dinner (pizza on Saturday, the baguette poulet rôti on Sunday, steaks + allumettes on Friday). Keep lunch light and protein-first like here, and the week stays on track.',
     guide: {
       pick: ['18 California saumon cheese: your order', 'Sauce soja sucrée: a little, dip the corner, don\'t soak the rice', 'Coke Zero, water or green tea'],
       easy: ['Miso soup: ~40 kcal', 'Edamame, a small bowl: ~120 kcal, adds protein'],
@@ -213,7 +218,7 @@ const DAYS = {
       ['20:40', 'Plate 3: fried chicken', [['buffetFried', 1]]],
       ['21:00', 'Dessert: whatever you want', [['buffetDessert', 1]]],
     ],
-    note: 'Your big cheat meal, so the day is built around it: lean lunch, a protein plate first, then whatever you want. The day lands around 2,800, about 1,100 more than a normal gym day. That week still averages ~1,680, under your 2,000 maintenance, so you keep losing, just slower (~0.3 kg instead of ~0.4). Once a week at most, on a Friday, Saturday or Sunday night: it replaces that night\'s dinner.',
+    note: 'Your big cheat meal, so the day is built around it: lean lunch, a protein plate first, then whatever you want. The day lands around 2,800, about 1,100 more than a normal gym day. It replaces the pizza or the poulet rôti night, so that week averages ~1,750, still under your 2,000 maintenance: you keep losing, just slower (~0.2 kg instead of ~0.3). Once a week at most, on a Friday, Saturday or Sunday night: it replaces that night\'s dinner.',
     guide: {
       pick: ['Plate 1 = protein first: tempura de crevettes, 2 yakitori bœuf-fromage (the beef-and-cheese brochettes), a few salmon sashimi', 'Eat plate 1 first and slowly: it fills you up before the rice and the fried chicken', 'Then anything you want: sushi, maki, fried chicken, ice cream, donuts', 'Water, Coke Zero or green tea'],
       easy: ['Bœuf-fromage: ~130 kcal a skewer, so 2 or 3, not 6', 'Tempura: ~50 kcal a piece, mostly batter, so 6 rather than a full plate', 'Sweet sauces (teriyaki, sweet soy): a little', 'Fried chicken: 1 plate (~6 pieces) rather than 3'],
@@ -261,7 +266,7 @@ const WEEK = [
   { d: 'Thu', type: 'rest', extra: 'Famille', plan: 'famille' },
   { d: 'Fri', type: 'rest', extra: 'Mr. Guardian', plan: 'guardian' },
   { d: 'Sat', type: 'training', gym: '9:00', what: 'Lower + abs', extra: 'Pizza night', plan: 'sat' },
-  { d: 'Sun', type: 'training', gym: '10:00', what: 'Upper', extra: 'Sunday treat', plan: 'sun', weeklyVit: true },
+  { d: 'Sun', type: 'training', gym: '10:00', what: 'Upper', extra: 'Poulet rôti night', plan: 'sun', weeklyVit: true },
 ];
 
 const FAVOURITES = [
@@ -290,7 +295,13 @@ const FAVOURITES = [
     skip: 'A large instead of a medium, cheesy crust, garlic bread, dips. Pepperoni beats 4 fromages: similar calories, a bit more protein.',
   },
   {
-    icon: Drumstick, name: 'KFC / Wingstop', when: 'Sunday dinner',
+    icon: Sandwich, name: 'Baguette poulet rôti (your Sunday night)', when: 'Sunday dinner, with the chips + Magnum after',
+    order: 'A baguette tradition from the boulangerie + un demi poulet rôti from the rôtisserie, pulled into the baguette with aioli from the supermarket or toum (Lebanese garlic sauce)',
+    numbers: '≈ 1,600 kcal · 104 g protein · the day ≈ 2,200',
+    skip: 'The rôtisserie potatoes cooked in the chicken fat (+~400 kcal), and more than 2 tbsp of sauce (~100 kcal each).',
+  },
+  {
+    icon: Drumstick, name: 'KFC / Wingstop', when: 'Now and then, instead of the Sunday sandwich',
     order: 'Tenders, never bone-in wings. KFC: 6 Tenders. Wingstop: 6 tenders + 1 dip',
     numbers: 'KFC 6 Tenders ≈ 750 kcal · 72 g protein · Wingstop 6 ≈ 840 kcal + the dip',
     skip: 'Buckets, large fries, 2+ dips. Tenders give the most protein per calorie of any fried chicken.',
@@ -320,7 +331,7 @@ const FAVOURITES = [
     skip: 'Allumettes on a Famille day, or after McDo fries at lunch: you\'ve already had your carbs (or fries) that day.',
   },
   {
-    icon: Fish, name: 'Tuna pasta salad (your recipe, high-protein)', when: 'Your lunch at home on days off (weekend lunches are steaks: pizza and tenders at night)',
+    icon: Fish, name: 'Tuna pasta salad (your recipe, high-protein)', when: 'Your lunch at home on days off (weekends are built around the pizza and the poulet rôti instead)',
     order: '70 g pasta (dry weight), 2 cans of thon au naturel (drained), 2 tbsp mayonnaise allégée, 50 g sweetcorn, pepper and a squeeze of lemon. Cook the pasta, rinse it cold, mix everything. Make 2 portions at once: it keeps 2 days in the fridge',
     numbers: '≈ 630 kcal · 62 g protein',
     skip: 'Regular mayo (2 tbsp ≈ 210 kcal vs ~110 allégée) and tuna in oil (+150 kcal a can). The usual 1 can with 150 g of pasta: half the protein, more calories.',
@@ -339,7 +350,7 @@ const FAVOURITES = [
   },
   {
     icon: Coffee, name: '3-in-1 coffee, twice a day', when: '7:30 and early afternoon, after lunch',
-    order: 'Coffee #1 at 7:30 with your vitamins (+1 digestive on gym days and occasions, it doubles as your pre-workout). Coffee #2 after lunch, no biscuit',
+    order: 'Coffee #1 at 7:30 with your vitamins (+1 digestive on Wednesday and occasions, it doubles as your pre-workout; none on pizza and poulet rôti weekends). Coffee #2 after lunch, no biscuit',
     numbers: '70 kcal a sachet · 2 a day = 140 kcal (+85 per digestive)',
     skip: 'A 3rd sachet, or biscuits with coffee #2: that\'s how 140 kcal turns into 400. Take out what the day says, put the pack away.',
   },
@@ -708,7 +719,7 @@ const COMPARE = [
           { label: 'Minus', value: '500', sub: 'like Matt' },
           { label: 'You eat', value: '~1,500', sub: 'a normal day', tone: 'amber' },
         ]} />
-        <Note>Exactly Matt's method: maintenance minus 500. Your whole-pizza Saturday sits at maintenance, so the week averages ~1,575. Your protein is 115 g vs his 170 g because you're ~17 kg lighter and eat 1,000 kcal less.</Note>
+        <Note>Exactly Matt's method: maintenance minus 500. Your pizza Saturday and poulet rôti Sunday sit around maintenance, so the week averages ~1,650. Your protein is 115 g vs his 170 g because you're ~17 kg lighter and eat 1,000 kcal less.</Note>
       </>
     ),
   },
@@ -901,7 +912,7 @@ export default function LeanPlanPage() {
       {/* Hero */}
       <div className="bg-gray-950 text-white rounded-2xl p-6 sm:p-9 overflow-hidden relative">
         <div className="absolute -right-16 -top-16 w-64 h-64 bg-amber-500/20 rounded-full blur-3xl pointer-events-none" />
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400 mb-3">Your lean plan · ~15 weeks</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400 mb-3">Your lean plan · ~19 weeks</p>
         <h1 className="text-3xl sm:text-5xl font-bold leading-tight tracking-tight">
           Lean, without giving up <span className="italic font-normal text-gray-400">the food you love.</span>
         </h1>
@@ -913,8 +924,8 @@ export default function LeanPlanPage() {
           {[
             ['Now', '69 kg'],
             ['Goal', '62-64 kg · 12%'],
-            ['Pace', '~0.4 kg / week'],
-            ['Timeline', '~15 weeks'],
+            ['Pace', '~0.3 kg / week'],
+            ['Timeline', '~19 weeks'],
           ].map(([k, v]) => (
             <div key={k} className="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5">
               <p className="text-[9px] font-bold uppercase tracking-wider text-gray-500">{k}</p>
@@ -941,22 +952,22 @@ export default function LeanPlanPage() {
           <Info size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
           <p className="text-sm text-amber-900 leading-relaxed">
             <strong>Your maintenance: 2,000 kcal</strong> (your TDEE). Carter's rule, exactly as he did it for Matt:
-            <strong> minus 500</strong>, so ~1,500 on a normal day. Your whole-pizza Saturday sits at maintenance, so the week
-            averages <strong>~1,575 a day</strong>. If the scale drops faster than
+            <strong> minus 500</strong>, so ~1,500 on a weekday. Your pizza Saturday and poulet rôti Sunday sit around
+            maintenance, so the week averages <strong>~1,650 a day</strong>. If the scale drops faster than
             0.8 kg a week, it means you burn more than 2,000, and Step 9 adds food back.
           </p>
         </div>
         <div className="mb-5">
           <Flow steps={[
             { label: 'You burn', value: '2,000', sub: 'your TDEE' },
-            { label: 'You eat', value: '~1,575', sub: 'weekly average', tone: 'amber' },
-            { label: 'You lose', value: '~0.4 kg', sub: 'per week', tone: 'green' },
+            { label: 'You eat', value: '~1,650', sub: 'weekly average', tone: 'amber' },
+            { label: 'You lose', value: '~0.3 kg', sub: 'per week', tone: 'green' },
           ]} />
         </div>
         <div className="grid sm:grid-cols-3 gap-4">
           {[
-            ['Gym days', 'Wed · Sun', TARGETS.training],
-            ['Pizza Saturday', 'Gym + the whole pizza', TARGETS.pizza],
+            ['Wednesday', 'Gym + McDo', TARGETS.training],
+            ['Weekend', 'Gym + pizza / poulet rôti night', TARGETS.weekend],
             ['Work days', 'Mon · Tue · Thu · Fri', TARGETS.rest],
           ].map(([label, days, t]) => (
             <div key={label} className="border border-gray-100 rounded-xl p-4">
@@ -981,7 +992,7 @@ export default function LeanPlanPage() {
           <li><strong className="text-gray-900">Only 2 numbers to hit: calories and protein.</strong> Carbs and fat land wherever your food puts them. Just keep fat above ~45 g for your hormones.</li>
           <li><strong className="text-gray-900">Protein ~115 g every day</strong> (about 1.7 g per kg): enough to keep your muscle while the fat comes off. Steak haché (20 g per steak) and your protein bars carry it.</li>
           <li><strong className="text-gray-900">More food on gym days</strong>: it fuels the session, like Matt's pre-workout carbs.</li>
-          <li>Weekly average ≈ <strong className="text-gray-900">1,575 kcal/day</strong>, the whole pizza included.</li>
+          <li>Weekly average ≈ <strong className="text-gray-900">1,650 kcal/day</strong>, the pizza and the poulet rôti included.</li>
         </ul>
       </Card>
 
@@ -1154,7 +1165,7 @@ export default function LeanPlanPage() {
           </div>
         </div>
         <ul className="mt-4 space-y-2 text-sm text-gray-600">
-          <li>Vitamin D absorbs better with a bit of food (it's fat-soluble), so on gym days take it with the digestive.</li>
+          <li>Vitamin D absorbs better with a bit of food (it's fat-soluble), so take it with the digestive when you have one. On the other days, with the coffee is fine: taking it every day matters more.</li>
           <li>Sunday is your B9 + B12 day: a fixed day is how you don't forget. Missed it? Take it on Monday, don't double up.</li>
           <li>Stick to the dose on the box, or what your doctor or pharmacist told you.</li>
         </ul>
@@ -1169,8 +1180,8 @@ export default function LeanPlanPage() {
             ['It\'s planned, not a cheat.', '1 small bag of chips + 1 mini Magnum ≈ 300 kcal, already counted in your Sunday.'],
             ['Buy single-serve packs only.', 'The family bag is how 300 kcal turns into 900.'],
             ['Bowl, sofa, no bag in your lap.', 'Pour it, put the rest away, then sit down.'],
-            ['Protein first.', 'By the treat you\'ve had ~130 g of protein (6 tenders do a lot of it), so you\'re not starving for it.'],
-            ['Sushi or buffet instead?', 'Swap the KFC and the treat for sushi night or a japonais à volonté. Both are in the occasions (step 3).'],
+            ['Protein first.', 'By the treat you\'ve had ~125 g of protein (the half chicken does most of it), so you\'re not starving for it.'],
+            ['Sushi or buffet instead?', 'Swap the poulet rôti and the treat for sushi night or a japonais à volonté. Both are in the occasions (step 3).'],
             ['If it goes over, nothing happens.', 'No guilt, no "Monday reset". Monday is a normal rest day.'],
           ].map(([k, v], i) => (
             <li key={k} className="flex gap-3">
@@ -1221,8 +1232,8 @@ export default function LeanPlanPage() {
           <li><strong className="text-gray-900">Every Sunday</strong>: waist at the belly button, and photos every 2 weeks (same light, same time).</li>
         </ul>
         <div className="grid sm:grid-cols-3 gap-2 text-sm">
-          <div className="bg-emerald-50 rounded-xl p-3"><p className="font-bold text-emerald-900">−0.4 to −0.7 kg/week</p><p className="text-xs text-emerald-800/80 mt-1">Perfect. Change nothing.</p></div>
-          <div className="bg-amber-50 rounded-xl p-3"><p className="font-bold text-amber-900">Less than −0.3 for 2 weeks</p><p className="text-xs text-amber-800/80 mt-1">Add the optional 20 min zone 2 walks (Step 7) before eating less. You're already at 1,500.</p></div>
+          <div className="bg-emerald-50 rounded-xl p-3"><p className="font-bold text-emerald-900">−0.3 to −0.7 kg/week</p><p className="text-xs text-emerald-800/80 mt-1">Perfect. Change nothing.</p></div>
+          <div className="bg-amber-50 rounded-xl p-3"><p className="font-bold text-amber-900">Less than −0.2 for 2 weeks</p><p className="text-xs text-amber-800/80 mt-1">Add the optional 20 min zone 2 walks (Step 7) before eating less. Or have the Sunday treat on another night.</p></div>
           <div className="bg-rose-50 rounded-xl p-3"><p className="font-bold text-rose-900">Faster than −0.8 kg/week</p><p className="text-xs text-rose-800/80 mt-1">You burn more than 2,000. Add 150-300 kcal: allumettes back to 250 g, a 2nd bar after training. Losing too fast costs muscle.</p></div>
         </div>
       </Card>
