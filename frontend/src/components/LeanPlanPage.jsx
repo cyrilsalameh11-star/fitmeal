@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Target, Flame, CalendarDays, Utensils, Pizza, Drumstick, Coffee, Moon,
   Footprints, Dumbbell, TrendingDown, Brain, Scale, ExternalLink, CheckCircle2,
-  XCircle, Beef, Droplet, Sandwich, Info, Candy, Salad, Hamburger, CookingPot,
+  XCircle, Beef, Droplet, Fish, FishSymbol, Sandwich, Info, Candy, Salad, Hamburger, CookingPot,
   ArrowRight, ArrowDown, ZoomIn, Circle, Youtube,
 } from 'lucide-react';
 
@@ -22,6 +22,8 @@ const FOOD = {
   nuggets:  { name: '4 Chicken McNuggets',                    kcal: 170, p: 9,  c: 10, f: 10 },
   allumettes: { name: 'McCain allumettes au four (250 g)',   kcal: 343, p: 7.5, c: 55, f: 10 },
   allumettesHalf: { name: 'McCain allumettes au four (125 g)', kcal: 172, p: 3.75, c: 27.5, f: 5 },
+  // 2 cans thon au naturel (~200 g drained) + 70 g dry pasta + 30 g Bénédicta légère (373 kcal/100 g) + 50 g corn.
+  tunaPasta:{ name: 'Tuna pasta salad (2 cans of tuna, light mayo)', kcal: 630, p: 62, c: 60, f: 15 },
   // Cyril's own logged values from the Food Scanner.
   famille:  { name: 'Famille sandwich',                      kcal: 850, p: 49, c: 73, f: 39 },
   guardian: { name: 'Mr. Guardian salad',                    kcal: 410, p: 14, c: 40, f: 21 },
@@ -40,9 +42,10 @@ const FOOD = {
   hummus:   { name: 'Hummus, 3 tbsp',                        kcal: 180, p: 6,  c: 14, f: 11 },
   libBread: { name: 'Lebanese bread, half a loaf',           kcal: 110, p: 4,  c: 22, f: 1 },
   baklava1: { name: 'Baklava, 1 piece',                      kcal: 120, p: 2,  c: 15, f: 6 },
-  carpaccio:{ name: 'Starter: beef carpaccio',               kcal: 250, p: 22, c: 3,  f: 17 },
-  grillMain:{ name: 'Main: grilled fish or chicken + vegetables', kcal: 450, p: 48, c: 15, f: 20 },
-  sorbet:   { name: 'Dessert: sorbet or a shared café gourmand', kcal: 200, p: 3, c: 30, f: 8 },
+  caesar:   { name: 'Chicken Caesar salad (brasserie)',      kcal: 750, p: 45, c: 30, f: 50 },
+  // ~48 kcal a piece (Planet Sushi-type California saumon cheese).
+  sushi18:  { name: '18 California saumon cheese',           kcal: 870, p: 30, c: 112, f: 34 },
+  soySweet: { name: 'Sauce soja sucrée, 1 tbsp',             kcal: 40,  p: 0,  c: 9,  f: 0 },
   xmasStart:{ name: 'Starters: smoked salmon + a few mezze', kcal: 300, p: 14, c: 20, f: 18 },
   turkey:   { name: 'Turkey, white meat 200 g',              kcal: 300, p: 58, c: 0,  f: 7 },
   hashweh:  { name: 'Hashweh rice, 150 g',                   kcal: 330, p: 11, c: 40, f: 14 },
@@ -84,18 +87,18 @@ const DAYS = {
     meals: [
       ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 1]]],
       ['9:00', 'Gym: Lower body + abs (45 min)', []],
-      ['10:30', 'Post-workout', [['bar', 2]]],
-      ['13:30', 'Lunch: steaks (no allumettes at lunch)', [['steak', 3], ['sriracha', 1]]],
+      ['10:30', 'Post-workout', [['bar', 1]]],
+      ['13:30', 'Lunch: your tuna pasta salad', [['tunaPasta', 1]]],
       ['20:30', 'Pizza night: 3 slices', [['pizza', 3], ['zero', 1]]],
     ],
   },
   sun: {
     tab: 'Sunday', type: 'training', title: 'Gym 10:00 + Sunday night treat',
     meals: [
-      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 2]]],
+      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 1]]],
       ['10:00', 'Gym: Upper body (45 min)', []],
-      ['11:30', 'Post-workout', [['bar', 2]]],
-      ['14:00', 'Lunch: steaks', [['steak', 3], ['sriracha', 1]]],
+      ['11:30', 'Post-workout', [['bar', 1]]],
+      ['14:00', 'Lunch: your tuna pasta salad', [['tunaPasta', 1]]],
       ['19:30', 'Dinner: the occasional KFC', [['tender', 3], ['zero', 1]]],
       ['21:30', 'Sunday night treat', [['chips', 1], ['magnum', 1]]],
     ],
@@ -103,9 +106,9 @@ const DAYS = {
   famille: {
     tab: 'Famille day', type: 'rest', title: 'Work day · Famille lunch (e.g. Mon & Thu)',
     meals: [
-      ['7:30', 'Coffee (no biscuit today, the sandwich is big)', [['coffee', 1]]],
+      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
       ['12:30', 'Lunch at work: Famille', [['famille', 1]]],
-      ['20:00', 'Dinner: steaks, no allumettes tonight (the sandwich had the carbs)', [['steak', 3], ['sriracha', 1]]],
+      ['20:00', 'Dinner: steaks, no allumettes tonight (the sandwich had the carbs)', [['steak', 3]]],
     ],
   },
   guardian: {
@@ -122,16 +125,16 @@ const DAYS = {
     tab: 'Rest day', type: 'rest', title: 'Day off at home (no work, no gym)',
     meals: [
       ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
-      ['13:00', 'Lunch: McDo, the nuggets order', [['dcheese', 1], ['nuggets', 1], ['zero', 1]]],
+      ['13:00', 'Lunch: your tuna pasta salad', [['tunaPasta', 1]]],
       ['16:30', 'Snack', [['bar', 1]]],
-      ['20:00', 'Dinner: steaks', [['steak', 3], ['sriracha', 1]]],
+      ['20:00', 'Dinner: steaks + allumettes', [['steak', 2], ['allumettesHalf', 1], ['sriracha', 1]]],
     ],
   },
   lebanese: {
     group: 'event', tab: 'Lebanese family dinner', type: 'event', title: 'Family dinner · mezze & grills',
     meals: [
       ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 2]]],
-      ['12:30', 'Light lunch: save room for tonight', [['steak', 2], ['sriracha', 1]]],
+      ['12:30', 'Lunch: protein only, save room for tonight', [['steak', 3]]],
       ['20:30', 'Family dinner: your plate', [['taouk', 1], ['tabbouleh', 1], ['fattoush', 1], ['hummus', 1], ['libBread', 1], ['baklava1', 1]]],
     ],
     note: 'Fill your plate in this order: grill and salads first, mezze second, bread last.',
@@ -142,25 +145,41 @@ const DAYS = {
     },
   },
   corporate: {
-    group: 'event', tab: 'Corporate dinner', type: 'event', title: 'Work dinner at a restaurant',
+    group: 'event', tab: 'Corporate lunch', type: 'rest', title: 'Work lunch at a brasserie',
     meals: [
       ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
-      ['12:30', 'Lunch at work: Mr. Guardian', [['guardian', 1]]],
-      ['16:30', 'Protein before you go', [['bar', 1]]],
-      ['20:30', 'The dinner', [['carpaccio', 1], ['grillMain', 1], ['sorbet', 1]]],
+      ['12:30', 'Corporate lunch: your chicken Caesar salad', [['caesar', 1], ['zero', 1]]],
+      ['16:30', 'Snack', [['bar', 1]]],
+      ['20:00', 'Dinner: steaks, no allumettes tonight (the croutons were your carbs)', [['steak', 3]]],
     ],
-    note: 'The bar at 16:30 means you arrive not starving, so the bread basket is easy to ignore. Want 2 glasses of wine? Skip the dessert: it\'s the same ~200 kcal.',
+    note: 'It replaces your Famille or Mr. Guardian lunch, so it\'s a normal work day: same 1,400 target. Ask for the dressing on the side and use about half: that alone saves ~150 kcal.',
     guide: {
-      pick: ['Starter: carpaccio, salad or soup', 'Main: grilled fish, chicken or steak with vegetables', 'Dessert: sorbet, or share a café gourmand'],
-      easy: ['Wine: ~100 kcal a glass. 2 glasses = no dessert', 'Steak-frites: ask for half fries, half salad'],
-      skip: ['The bread basket and butter: 200-300 kcal before the starter arrives', 'Creamy pasta or risotto: 900+ kcal and low in protein'],
+      pick: ['Chicken Caesar salad: your order', 'Dressing on the side, use about half', 'Water, sparkling water or Coke Zero'],
+      easy: ['Bread basket: 1 piece (~80 kcal)', 'A coffee after the meal'],
+      skip: ['Burger-frites or croque + fries: 1,000+ kcal', 'Dessert or café gourmand: +300-400 kcal', 'Wine at lunch: ~100 kcal a glass'],
+    },
+  },
+  sushi: {
+    group: 'event', tab: 'Sushi night', type: 'event', title: 'Cheat meal · Friday, Saturday or Sunday night',
+    meals: [
+      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 1]]],
+      ['9:00', 'Gym (45 min)', []],
+      ['10:30', 'Post-workout', [['bar', 2]]],
+      ['13:30', 'Lunch: lean and protein-only, the rice comes tonight', [['steak', 2]]],
+      ['20:30', 'Sushi night', [['sushi18', 1], ['soySweet', 1], ['zero', 1]]],
+    ],
+    note: 'Pick the night that suits you: Friday, Saturday or Sunday. It replaces that night\'s dinner (pizza on Saturday, KFC + the chips and Magnum on Sunday, steaks + allumettes on Friday). Keep lunch light and protein-first like here, and the week stays on track.',
+    guide: {
+      pick: ['18 California saumon cheese: your order', 'Sauce soja sucrée: a little, dip the corner, don\'t soak the rice', 'Coke Zero, water or green tea'],
+      easy: ['Miso soup: ~40 kcal', 'Edamame, a small bowl: ~120 kcal, adds protein'],
+      skip: ['Tempura, fried or "crispy" rolls, gyoza: about twice the calories', 'A 2nd tray, or mochi for dessert'],
     },
   },
   christmas: {
     group: 'event', tab: 'Christmas', type: 'christmas', title: 'Christmas dinner · a maintenance day',
     meals: [
       ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
-      ['13:00', 'Light lunch', [['steak', 2], ['sriracha', 1]]],
+      ['13:00', 'Lunch: protein only', [['steak', 3]]],
       ['20:30', 'Christmas dinner', [['xmasStart', 1], ['turkey', 1], ['hashweh', 1], ['buche', 1], ['wine', 1]]],
     ],
     note: 'Christmas is a maintenance day (2,000, your maintenance), not a deficit day. One day at maintenance can\'t undo a week. Back to the normal plan the next morning, no "detox".',
@@ -173,11 +192,11 @@ const DAYS = {
   brunch: {
     group: 'event', tab: 'Brunch', type: 'event', title: 'Weekend brunch, after the gym',
     meals: [
-      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 2]]],
+      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 1]]],
       ['9:00', 'Gym (45 min)', []],
       ['11:30', 'Brunch', [['eggs', 1], ['toast', 1], ['pancake', 1]]],
       ['16:30', 'Snack', [['bar', 1]]],
-      ['20:00', 'Dinner: steaks', [['steak', 3], ['sriracha', 1]]],
+      ['20:00', 'Dinner: steaks + allumettes', [['steak', 2], ['allumettesHalf', 1], ['sriracha', 1]]],
     ],
     note: 'Brunch replaces breakfast and lunch. Have it after the gym and it doubles as your post-workout meal. If it lands on a Saturday, pizza night moves to another evening that week.',
     guide: {
@@ -203,7 +222,7 @@ const FAVOURITES = [
     icon: Sandwich, name: 'Famille sandwich', when: 'Work lunch, about 2 days a week',
     order: 'Your usual Famille sandwich',
     numbers: '850 kcal · 49 g protein (your logged numbers)',
-    skip: 'Allumettes at dinner and the morning biscuit that day. The sandwich is 850 kcal on its own, so dinner is just 3 steaks hachés + your sauce.',
+    skip: 'Allumettes at dinner that day. The sandwich is 850 kcal on its own, so dinner is just 3 steaks hachés.',
   },
   {
     icon: Salad, name: 'Mr. Guardian salad', when: 'Work lunch, the other work days',
@@ -231,33 +250,45 @@ const FAVOURITES = [
   },
   {
     icon: Candy, name: 'Protein bars', when: 'After the gym, and as your snacks',
-    order: '15 g protein for ~150 kcal. 2 right after training, 1-2 as snacks',
+    order: '15 g protein for ~150 kcal. 1-2 right after training, 1-2 as snacks',
     numbers: '2-3 a day ≈ 30-45 g protein',
     skip: 'Bars under 12 g protein or over 220 kcal: that\'s a chocolate bar with a gym label.',
   },
   {
-    icon: Beef, name: 'Steak haché 5% MG', when: 'Your default lunch and dinner at home',
+    icon: Beef, name: 'Steak haché 5% MG', when: 'Your default dinner at home',
     order: '2 or 3 steaks of 100 g. Oven at 200°C on baking paper, 10-12 min (about 15 from frozen), flip halfway. No oil needed',
     numbers: '1 steak ≈ 125 kcal · 20 g P  |  3 steaks ≈ 375 kcal · 60 g P',
     skip: '15% or 20% MG steaks: about 215-250 kcal per 100 g instead of 125. Check for "5%" on the pack. Steaks of 125-130 g count as ~160 kcal each.',
   },
   {
-    icon: Droplet, name: 'Heinz Mayo Sriracha', when: 'Your sauce with the steaks',
-    order: '1 tablespoon (15 g) per meal. Measure it with a spoon, don\'t squeeze it straight onto the plate',
+    icon: Droplet, name: 'Heinz Mayo Sriracha', when: 'Your dip for the allumettes',
+    order: '1 tablespoon (15 g) next to the allumettes. Measure it with a spoon, don\'t squeeze it straight onto the plate',
     numbers: '1 tbsp ≈ 85 kcal · 9 g fat',
     skip: 'Free-pouring: it\'s a real mayo (60% fat), so 3 squeezes can be 250 kcal, more than 2 steaks.',
   },
   {
     icon: CookingPot, name: 'McCain allumettes au four', when: 'At dinner, not lunch',
-    order: '125 g (half your usual 250 g) in the oven, no extra oil. Same oven as the steaks, so dinner cooks in one go',
+    order: '125 g (half your usual 250 g) in the oven, no extra oil, with 1 tbsp of Mayo Sriracha to dip. Same oven as the steaks, so dinner cooks in one go',
     numbers: '125 g ≈ 172 kcal  |  250 g ≈ 343 kcal',
     skip: 'Allumettes on a Famille day, or after McDo fries at lunch: you\'ve already had your carbs (or fries) that day.',
   },
   {
+    icon: Fish, name: 'Tuna pasta salad (your recipe, high-protein)', when: 'Your lunch at home: weekends and days off',
+    order: '70 g pasta (dry weight), 2 cans of thon au naturel (drained), 2 tbsp mayonnaise allégée, 50 g sweetcorn, pepper and a squeeze of lemon. Cook the pasta, rinse it cold, mix everything. Make 2 portions at once: it keeps 2 days in the fridge',
+    numbers: '≈ 630 kcal · 62 g protein',
+    skip: 'Regular mayo (2 tbsp ≈ 210 kcal vs ~110 allégée) and tuna in oil (+150 kcal a can). The usual 1 can with 150 g of pasta: half the protein, more calories.',
+  },
+  {
+    icon: FishSymbol, name: 'Sushi night (cheat meal)', when: 'Friday, Saturday or Sunday night',
+    order: '18 California saumon cheese + a little sauce soja sucrée. Coke Zero or green tea',
+    numbers: '≈ 910 kcal · 30 g protein',
+    skip: 'Tempura and crispy rolls, a 2nd tray, and soaking every piece in the sweet soy (it\'s mostly sugar).',
+  },
+  {
     icon: Coffee, name: '3-in-1 coffee + chocolate digestives', when: 'Every day, around 7:30',
-    order: '1 sachet + 2 biscuits. On weekends it doubles as your pre-workout; on Wednesday, have it right after the gym',
-    numbers: '≈ 240 kcal · fast sugar + caffeine',
-    skip: 'Eating from the open pack. Take 2 out, put the pack away.',
+    order: '1 sachet + 1 biscuit most days, 2 on Wednesday after the gym. On weekends it doubles as your pre-workout',
+    numbers: '1 biscuit ≈ 155 kcal  |  2 biscuits ≈ 240 kcal',
+    skip: 'Eating from the open pack. Take out what the day says, put the pack away.',
   },
 ];
 
@@ -514,8 +545,8 @@ const COMPARE = [
         <MiniTimeline items={[
           ['7:30', 'Coffee + a digestive = your pre-workout carbs', true],
           ['9:00', 'Gym, 45 min', true],
-          ['10:30', '2 protein bars'],
-          ['13:30', '3 steaks hachés + sriracha mayo'],
+          ['10:30', '1 protein bar'],
+          ['13:30', 'Tuna pasta salad (2 cans of tuna)'],
           ['20:30', 'Pizza night, 3 slices', true],
         ]} />
         <Note>Matt's rice cakes + honey → your coffee + digestive. Same job: quick sugar before training.</Note>
@@ -890,6 +921,7 @@ export default function LeanPlanPage() {
             ['Buy single-serve packs only.', 'The family bag is how 300 kcal turns into 900.'],
             ['Bowl, sofa, no bag in your lap.', 'Pour it, put the rest away, then sit down.'],
             ['Protein first.', 'By the treat you\'ve had ~120 g of protein, so you\'re not starving for it.'],
+            ['Sushi night instead?', 'Swap the KFC and the treat for your 18 California saumon cheese. See "Sushi night" in the occasions (step 3).'],
             ['If it goes over, nothing happens.', 'No guilt, no "Monday reset". Monday is a normal rest day.'],
           ].map(([k, v], i) => (
             <li key={k} className="flex gap-3">

@@ -202,7 +202,7 @@ npx @claude-flow/cli@latest doctor --fix
 - Gate: `isOwner` in `frontend/src/App.jsx` (logged-in user whose first name is "Cyril", case-insensitive). The nav entry (desktop + mobile drawer) and the render are both behind `isOwner`.
 - The page is `React.lazy`-loaded, so other users never download it. Keep it lazy; don't import it statically.
 - Any future personal feature for Cyril follows the same rule: owner-only, behind `isOwner`.
-- Plan content preferences: no skyr / yogurt, protein comes from protein bars (15 g protein, ~150 kcal); every gym exercise shows a picture (free-exercise-db start/end frames), never a name alone. Home protein is steak haché 5% MG (125 kcal / 20 g P per 100 g steak), never oven crispy chicken or side salad with oil; his sauce is Heinz Mayo Sriracha (1 tbsp ≈ 85 kcal); McCain allumettes au four go at dinner, not lunch.
+- Plan content preferences: no skyr / yogurt, protein comes from protein bars (15 g protein, ~150 kcal); every gym exercise shows a picture (free-exercise-db start/end frames), never a name alone. Home protein is steak haché 5% MG (125 kcal / 20 g P per 100 g steak), never oven crispy chicken or side salad with oil; McCain allumettes au four go at dinner, not lunch, with a little Heinz Mayo Sriracha as the dip (1 tbsp ≈ 85 kcal; no sauce on meals without allumettes); home lunch is his tuna pasta salad (2 cans of tuna, mayonnaise allégée); no corporate dinners, corporate lunch = brasserie chicken Caesar salad; cheat meal = 18 California saumon cheese + a little sauce soja sucrée (Fri, Sat or Sun night).
 
 ## Project-specific: Food Scanner history keeps the last 200 scans
 
