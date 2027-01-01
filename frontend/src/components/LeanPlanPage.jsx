@@ -340,7 +340,7 @@ const FAVOURITES = [
   },
   {
     icon: Fish, name: 'Tuna pasta salad (your recipe, high-protein)', when: 'Your lunch at home on days off (weekends are built around the pizza and the poulet rôti instead)',
-    order: '70 g pasta (dry weight), 2 cans of thon au naturel (drained), 2 tbsp mayonnaise allégée, 50 g sweetcorn, pepper and a squeeze of lemon. Cook the pasta, rinse it cold, mix everything. Make 2 portions at once: it keeps 2 days in the fridge',
+    order: '70 g pasta (dry weight), 2 cans of thon au naturel (drained), 2 tbsp mayonnaise allégée, 50 g sweetcorn, pepper and a squeeze of lemon. Cook the pasta, rinse it cold, mix everything. Make 2 portions at once: it keeps 2 days in the fridge. No scale? Measure the pasta raw, before cooking (70 g raw becomes ~170 g cooked): a 500 g packet is 7 portions of ~70 g, or a 20 cl glass filled to the brim with penne or fusilli. Not a mug: that\'s ~100 g',
     numbers: '≈ 630 kcal · 62 g protein',
     skip: 'Regular mayo (2 tbsp ≈ 210 kcal vs ~110 allégée) and tuna in oil (+150 kcal a can). The usual 1 can with 150 g of pasta: half the protein, more calories.',
   },
