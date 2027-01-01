@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Target, Flame, CalendarDays, Utensils, Pizza, Drumstick, Coffee, Moon,
   Footprints, Dumbbell, TrendingDown, Brain, Scale, ExternalLink, CheckCircle2,
   XCircle, Beef, Droplet, Fish, FishSymbol, Sandwich, Info, Candy, Salad, Hamburger, CookingPot,
-  ArrowRight, ArrowDown, ZoomIn, Circle, Youtube,
+  ArrowRight, ArrowDown, ZoomIn, Circle, Youtube, Pill, UtensilsCrossed, LayoutList,
 } from 'lucide-react';
 
 const SOURCE_URL = 'https://www.youtube.com/watch?v=oc2E7TfpJ18';
@@ -46,6 +46,15 @@ const FOOD = {
   // ~48 kcal a piece (Planet Sushi-type California saumon cheese).
   sushi18:  { name: '18 California saumon cheese',           kcal: 870, p: 30, c: 112, f: 34 },
   soySweet: { name: 'Sauce soja sucrée, 1 tbsp',             kcal: 40,  p: 0,  c: 9,  f: 0 },
+  // Japonais à volonté (Paris buffet), rough estimates for a realistic "eat what I want" night.
+  buffetProtein: { name: '~8 sashimi (salmon, tuna) + 4 yakitori (chicken, beef)', kcal: 540, p: 55, c: 12, f: 30 },
+  buffetSushi:   { name: '~12 sushi and maki',                  kcal: 540, p: 20, c: 85, f: 14 },
+  buffetFried:   { name: 'Friture: tempura, nems, gyoza, beignets', kcal: 450, p: 12, c: 40, f: 27 },
+  buffetDessert: { name: '2 scoops of ice cream + 1 donut',     kcal: 500, p: 6,  c: 62, f: 25 },
+  // Supplements: ~0 kcal, listed so they show up in every day.
+  vitD:     { name: 'Vitamin D (1 filament)',                kcal: 0,   p: 0,  c: 0,  f: 0 },
+  vitC:     { name: 'Vitamin C à croquer',                   kcal: 0,   p: 0,  c: 0,  f: 0 },
+  vitB:     { name: 'Vitamins B9 (acide folique) + B12, weekly', kcal: 0, p: 0, c: 0, f: 0 },
   xmasStart:{ name: 'Starters: smoked salmon + a few mezze', kcal: 300, p: 14, c: 20, f: 18 },
   turkey:   { name: 'Turkey, white meat 200 g',              kcal: 300, p: 58, c: 0,  f: 7 },
   hashweh:  { name: 'Hashweh rice, 150 g',                   kcal: 330, p: 11, c: 40, f: 14 },
@@ -67,6 +76,8 @@ const TARGETS = {
   event:    { kcal: 1650, p: 105 },
   // Maintenance: one day there can't undo a week of deficit.
   christmas:{ kcal: 2000, p: 105 },
+  // Japonais à volonté: a budget for the day, not a goal. ~1,100 over a gym day, once a week max.
+  buffet:   { kcal: 2800, p: 115 },
 };
 
 // [time, label, [[foodKey, qty], ...], optional alternative order]
@@ -75,30 +86,33 @@ const DAYS = {
     tab: 'Wednesday', type: 'training', title: 'Gym 7:00 + McDo lunch',
     meals: [
       ['7:00', 'Gym: Full body (45 min)', []],
-      ['7:50', 'Coffee + post-workout', [['coffee', 1], ['biscuit', 2], ['bar', 2]]],
+      ['7:50', 'Coffee #1 + vitamins + post-workout', [['coffee', 1], ['vitD', 1], ['vitC', 1], ['biscuit', 1], ['bar', 2]]],
       ['12:30', 'Lunch: the McDo order', [['dcheese', 1], ['nuggets', 1], ['zero', 1]],
         [['dcheese', 1], ['fries', 1], ['tartare', 1], ['zero', 1]]],
+      ['13:30', 'Coffee #2', [['coffee', 1]]],
       ['20:00', 'Dinner: steaks + allumettes', [['steak', 2], ['allumettesHalf', 1], ['sriracha', 1]]],
     ],
-    note: 'Took the fries instead of the nuggets at lunch? Then skip the allumettes tonight: the day stays at ~1,635.',
+    note: 'Took the fries instead of the nuggets at lunch? Then skip the allumettes tonight: the day stays at ~1,620.',
   },
   sat: {
     tab: 'Saturday', type: 'training', title: 'Gym 9:00 + pizza night',
     meals: [
-      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 1]]],
+      ['7:30', 'Coffee #1 + vitamins (your pre-workout)', [['coffee', 1], ['vitD', 1], ['vitC', 1], ['biscuit', 1]]],
       ['9:00', 'Gym: Lower body + abs (45 min)', []],
       ['10:30', 'Post-workout', [['bar', 1]]],
       ['13:30', 'Lunch: your tuna pasta salad', [['tunaPasta', 1]]],
+      ['14:30', 'Coffee #2', [['coffee', 1]]],
       ['20:30', 'Pizza night: 3 slices', [['pizza', 3], ['zero', 1]]],
     ],
   },
   sun: {
     tab: 'Sunday', type: 'training', title: 'Gym 10:00 + Sunday night treat',
     meals: [
-      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 1]]],
+      ['7:30', 'Coffee #1 + vitamins, + B9 & B12 today', [['coffee', 1], ['vitD', 1], ['vitC', 1], ['vitB', 1], ['biscuit', 1]]],
       ['10:00', 'Gym: Upper body (45 min)', []],
       ['11:30', 'Post-workout', [['bar', 1]]],
       ['14:00', 'Lunch: your tuna pasta salad', [['tunaPasta', 1]]],
+      ['15:00', 'Coffee #2', [['coffee', 1]]],
       ['19:30', 'Dinner: the occasional KFC', [['tender', 3], ['zero', 1]]],
       ['21:30', 'Sunday night treat', [['chips', 1], ['magnum', 1]]],
     ],
@@ -106,26 +120,28 @@ const DAYS = {
   famille: {
     tab: 'Famille day', type: 'rest', title: 'Work day · Famille lunch (e.g. Mon & Thu)',
     meals: [
-      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
+      ['7:30', 'Coffee #1 + vitamins (no biscuit today, the sandwich is big)', [['coffee', 1], ['vitD', 1], ['vitC', 1]]],
       ['12:30', 'Lunch at work: Famille', [['famille', 1]]],
+      ['13:30', 'Coffee #2', [['coffee', 1]]],
       ['20:00', 'Dinner: steaks, no allumettes tonight (the sandwich had the carbs)', [['steak', 3]]],
     ],
   },
   guardian: {
     tab: 'Mr. Guardian day', type: 'rest', title: 'Work day · Mr. Guardian lunch (e.g. Tue & Fri)',
     meals: [
-      ['7:30', 'Coffee (no biscuit today, you get 2 bars instead)', [['coffee', 1]]],
+      ['7:30', 'Coffee #1 + vitamins', [['coffee', 1], ['vitD', 1], ['vitC', 1]]],
       ['12:30', 'Lunch at work: Mr. Guardian', [['guardian', 1]]],
+      ['13:30', 'Coffee #2', [['coffee', 1]]],
       ['16:30', 'Snack: the salad was light on protein', [['bar', 1]]],
-      ['20:00', 'Dinner: the big one, steaks + allumettes', [['steak', 3], ['allumettesHalf', 1], ['sriracha', 1]]],
-      ['22:00', 'Evening', [['bar', 1]]],
+      ['20:00', 'Dinner: the big one, steaks + allumettes', [['steak', 4], ['allumettesHalf', 1], ['sriracha', 1]]],
     ],
   },
   restHome: {
     tab: 'Rest day', type: 'rest', title: 'Day off at home (no work, no gym)',
     meals: [
-      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
+      ['7:30', 'Coffee #1 + vitamins', [['coffee', 1], ['vitD', 1], ['vitC', 1]]],
       ['13:00', 'Lunch: your tuna pasta salad', [['tunaPasta', 1]]],
+      ['14:00', 'Coffee #2', [['coffee', 1]]],
       ['16:30', 'Snack', [['bar', 1]]],
       ['20:00', 'Dinner: steaks + allumettes', [['steak', 2], ['allumettesHalf', 1], ['sriracha', 1]]],
     ],
@@ -133,8 +149,9 @@ const DAYS = {
   lebanese: {
     group: 'event', tab: 'Lebanese family dinner', type: 'event', title: 'Family dinner · mezze & grills',
     meals: [
-      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 2]]],
+      ['7:30', 'Coffee #1 + vitamins', [['coffee', 1], ['vitD', 1], ['vitC', 1], ['biscuit', 1]]],
       ['12:30', 'Lunch: protein only, save room for tonight', [['steak', 3]]],
+      ['13:30', 'Coffee #2', [['coffee', 1]]],
       ['20:30', 'Family dinner: your plate', [['taouk', 1], ['tabbouleh', 1], ['fattoush', 1], ['hummus', 1], ['libBread', 1], ['baklava1', 1]]],
     ],
     note: 'Fill your plate in this order: grill and salads first, mezze second, bread last.',
@@ -147,8 +164,9 @@ const DAYS = {
   corporate: {
     group: 'event', tab: 'Corporate lunch', type: 'rest', title: 'Work lunch at a brasserie',
     meals: [
-      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
+      ['7:30', 'Coffee #1 + vitamins', [['coffee', 1], ['vitD', 1], ['vitC', 1]]],
       ['12:30', 'Corporate lunch: your chicken Caesar salad', [['caesar', 1], ['zero', 1]]],
+      ['13:30', 'Coffee #2', [['coffee', 1]]],
       ['16:30', 'Snack', [['bar', 1]]],
       ['20:00', 'Dinner: steaks, no allumettes tonight (the croutons were your carbs)', [['steak', 3]]],
     ],
@@ -162,10 +180,11 @@ const DAYS = {
   sushi: {
     group: 'event', tab: 'Sushi night', type: 'event', title: 'Cheat meal · Friday, Saturday or Sunday night',
     meals: [
-      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 1]]],
+      ['7:30', 'Coffee #1 + vitamins (your pre-workout)', [['coffee', 1], ['vitD', 1], ['vitC', 1], ['biscuit', 1]]],
       ['9:00', 'Gym (45 min)', []],
       ['10:30', 'Post-workout', [['bar', 2]]],
       ['13:30', 'Lunch: lean and protein-only, the rice comes tonight', [['steak', 2]]],
+      ['14:30', 'Coffee #2', [['coffee', 1]]],
       ['20:30', 'Sushi night', [['sushi18', 1], ['soySweet', 1], ['zero', 1]]],
     ],
     note: 'Pick the night that suits you: Friday, Saturday or Sunday. It replaces that night\'s dinner (pizza on Saturday, KFC + the chips and Magnum on Sunday, steaks + allumettes on Friday). Keep lunch light and protein-first like here, and the week stays on track.',
@@ -175,11 +194,32 @@ const DAYS = {
       skip: ['Tempura, fried or "crispy" rolls, gyoza: about twice the calories', 'A 2nd tray, or mochi for dessert'],
     },
   },
+  buffet: {
+    group: 'event', tab: 'Japonais à volonté', type: 'buffet', title: 'Big cheat meal · all-you-can-eat buffet (Fri, Sat or Sun night)',
+    meals: [
+      ['7:30', 'Coffee #1 + vitamins (your pre-workout)', [['coffee', 1], ['vitD', 1], ['vitC', 1], ['biscuit', 1]]],
+      ['9:00', 'Gym (45 min)', []],
+      ['10:30', 'Post-workout', [['bar', 2]]],
+      ['13:30', 'Lunch: lean and protein-only', [['steak', 2]]],
+      ['14:30', 'Coffee #2', [['coffee', 1]]],
+      ['20:00', 'Plate 1: protein only', [['buffetProtein', 1], ['zero', 1]]],
+      ['20:20', 'Plate 2: sushi & maki', [['buffetSushi', 1]]],
+      ['20:40', 'Plate 3: friture', [['buffetFried', 1]]],
+      ['21:00', 'Dessert: whatever you want', [['buffetDessert', 1]]],
+    ],
+    note: 'Your big cheat meal, so the day is built around it: lean lunch, a protein plate first, then whatever you want. The day lands around 2,800, about 1,100 more than a normal gym day. That week still averages ~1,680, under your 2,000 maintenance, so you keep losing, just slower (~0.3 kg instead of ~0.45). Once a week at most, on a Friday, Saturday or Sunday night: it replaces that night\'s dinner.',
+    guide: {
+      pick: ['Plate 1 = protein only: sashimi, yakitori (chicken or beef), grilled salmon, shrimp', 'Eat plate 1 first and slowly: it fills you up before the rice and the fried stuff', 'Then anything you want: sushi, maki, friture, ice cream, donuts', 'Water, Coke Zero or green tea'],
+      easy: ['Yakitori bœuf-fromage: tasty, but about twice the fat of chicken', 'Sweet sauces (teriyaki, sweet soy): a little', 'Friture: 1 plate rather than 3'],
+      skip: ['Skipping plate 1 to "save room"', 'Regular soda or beer: the buffet is already ~2,000 kcal', 'A "detox" or skipped meals the next day: back to the normal plan at breakfast'],
+    },
+  },
   christmas: {
     group: 'event', tab: 'Christmas', type: 'christmas', title: 'Christmas dinner · a maintenance day',
     meals: [
-      ['7:30', 'Coffee', [['coffee', 1], ['biscuit', 1]]],
+      ['7:30', 'Coffee #1 + vitamins', [['coffee', 1], ['vitD', 1], ['vitC', 1]]],
       ['13:00', 'Lunch: protein only', [['steak', 3]]],
+      ['14:00', 'Coffee #2', [['coffee', 1]]],
       ['20:30', 'Christmas dinner', [['xmasStart', 1], ['turkey', 1], ['hashweh', 1], ['buche', 1], ['wine', 1]]],
     ],
     note: 'Christmas is a maintenance day (2,000, your maintenance), not a deficit day. One day at maintenance can\'t undo a week. Back to the normal plan the next morning, no "detox".',
@@ -192,9 +232,10 @@ const DAYS = {
   brunch: {
     group: 'event', tab: 'Brunch', type: 'event', title: 'Weekend brunch, after the gym',
     meals: [
-      ['7:30', 'Coffee (your pre-workout)', [['coffee', 1], ['biscuit', 1]]],
+      ['7:30', 'Coffee #1 + vitamins (your pre-workout)', [['coffee', 1], ['vitD', 1], ['vitC', 1], ['biscuit', 1]]],
       ['9:00', 'Gym (45 min)', []],
       ['11:30', 'Brunch', [['eggs', 1], ['toast', 1], ['pancake', 1]]],
+      ['13:00', 'Coffee #2', [['coffee', 1]]],
       ['16:30', 'Snack', [['bar', 1]]],
       ['20:00', 'Dinner: steaks + allumettes', [['steak', 2], ['allumettesHalf', 1], ['sriracha', 1]]],
     ],
@@ -208,13 +249,13 @@ const DAYS = {
 };
 
 const WEEK = [
-  { d: 'Mon', type: 'rest', extra: 'Famille' },
-  { d: 'Tue', type: 'rest', extra: 'Mr. Guardian' },
-  { d: 'Wed', type: 'training', gym: '7:00', what: 'Full body', extra: 'McDo lunch' },
-  { d: 'Thu', type: 'rest', extra: 'Famille' },
-  { d: 'Fri', type: 'rest', extra: 'Mr. Guardian' },
-  { d: 'Sat', type: 'training', gym: '9:00', what: 'Lower + abs', extra: 'Pizza night' },
-  { d: 'Sun', type: 'training', gym: '10:00', what: 'Upper', extra: 'Sunday treat' },
+  { d: 'Mon', type: 'rest', extra: 'Famille', plan: 'famille' },
+  { d: 'Tue', type: 'rest', extra: 'Mr. Guardian', plan: 'guardian' },
+  { d: 'Wed', type: 'training', gym: '7:00', what: 'Full body', extra: 'McDo lunch', plan: 'wed' },
+  { d: 'Thu', type: 'rest', extra: 'Famille', plan: 'famille' },
+  { d: 'Fri', type: 'rest', extra: 'Mr. Guardian', plan: 'guardian' },
+  { d: 'Sat', type: 'training', gym: '9:00', what: 'Lower + abs', extra: 'Pizza night', plan: 'sat' },
+  { d: 'Sun', type: 'training', gym: '10:00', what: 'Upper', extra: 'Sunday treat', plan: 'sun', weeklyVit: true },
 ];
 
 const FAVOURITES = [
@@ -228,7 +269,7 @@ const FAVOURITES = [
     icon: Salad, name: 'Mr. Guardian salad', when: 'Work lunch, the other work days',
     order: 'Your usual Mr. Guardian salad',
     numbers: '410 kcal · 14 g protein (your logged numbers)',
-    skip: 'Treating it as a protein meal: it isn\'t (14 g). That\'s why dinner that day is the big one, 3 steaks hachés + 125 g allumettes, with a bar at 16:30 and at 22:00.',
+    skip: 'Treating it as a protein meal: it isn\'t (14 g). That\'s why dinner that day is the big one, 4 steaks hachés + 125 g allumettes, with a bar at 16:30.',
   },
   {
     icon: Hamburger, name: "McDonald's", when: 'Lunch on a gym day (Wednesday)',
@@ -285,10 +326,16 @@ const FAVOURITES = [
     skip: 'Tempura and crispy rolls, a 2nd tray, and soaking every piece in the sweet soy (it\'s mostly sugar).',
   },
   {
-    icon: Coffee, name: '3-in-1 coffee + chocolate digestives', when: 'Every day, around 7:30',
-    order: '1 sachet + 1 biscuit most days, 2 on Wednesday after the gym. On weekends it doubles as your pre-workout',
-    numbers: '1 biscuit ≈ 155 kcal  |  2 biscuits ≈ 240 kcal',
-    skip: 'Eating from the open pack. Take out what the day says, put the pack away.',
+    icon: UtensilsCrossed, name: 'Japonais à volonté (big cheat meal)', when: 'Once a week max: Friday, Saturday or Sunday night',
+    order: 'Plate 1 all protein (sashimi, yakitori, grilled salmon, shrimp). Then whatever you want: sushi, maki, friture, ice cream, donuts',
+    numbers: 'Buffet ≈ 2,000 kcal · the whole day ≈ 2,800',
+    skip: 'Skipping plate 1, regular soda or beer, and "making up for it" the next day. The plan already counts it.',
+  },
+  {
+    icon: Coffee, name: '3-in-1 coffee, twice a day', when: '7:30 and early afternoon, after lunch',
+    order: 'Coffee #1 at 7:30 with your vitamins (+1 digestive on gym days and occasions, it doubles as your pre-workout). Coffee #2 after lunch, no biscuit',
+    numbers: '70 kcal a sachet · 2 a day = 140 kcal (+85 per digestive)',
+    skip: 'A 3rd sachet, or biscuits with coffee #2: that\'s how 140 kcal turns into 400. Take out what the day says, put the pack away.',
   },
 ];
 
@@ -366,17 +413,140 @@ function SectionTitle({ step, icon: Icon, title, sub }) {
   );
 }
 
-function Card({ children, className = '' }) {
+function Card({ children, className = '', id }) {
   return (
     <motion.section
+      id={id}
       initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-60px' }}
       transition={{ duration: 0.35 }}
-      className={`bg-white border border-gray-100 rounded-2xl p-5 sm:p-7 shadow-sm ${className}`}
+      className={`bg-white border border-gray-100 rounded-2xl p-5 sm:p-7 shadow-sm scroll-mt-32 ${className}`}
     >
       {children}
     </motion.section>
+  );
+}
+
+// Page sections, in order. Used by the sticky menu and the plan map.
+const NAV = [
+  ['matt', 'Matt vs you'],
+  ['numbers', 'Numbers'],
+  ['week', 'Week'],
+  ['days', 'Days & occasions'],
+  ['favourites', 'Favourites'],
+  ['vitamins', 'Vitamins'],
+  ['sunday', 'Sunday night'],
+  ['cardio', 'Cardio'],
+  ['training', 'Training'],
+  ['checkin', 'Check-in'],
+  ['goal', 'Goal'],
+  ['rules', 'Rules'],
+];
+
+function scrollToSection(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // If something above still moves during the scroll (a late image), re-aim once it stops.
+  let done = false;
+  const reAim = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener('scrollend', reAim);
+    const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+    if (Math.abs(el.getBoundingClientRect().top - margin) > 12) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  window.addEventListener('scrollend', reAim);
+  setTimeout(reAim, 1500);
+}
+
+// Highlights the section currently on screen.
+function useActiveSection() {
+  const [active, setActive] = useState(null);
+  useEffect(() => {
+    const els = NAV.map(([id]) => document.getElementById(id)).filter(Boolean);
+    const obs = new IntersectionObserver((entries) => {
+      const hit = entries.filter((e) => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (hit) setActive(hit.target.id);
+    }, { rootMargin: '-130px 0px -55% 0px' });
+    els.forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, []);
+  return active;
+}
+
+function SectionNav({ active }) {
+  const barRef = useRef(null);
+  useEffect(() => {
+    const bar = barRef.current;
+    const btn = bar?.querySelector(`[data-nav="${active}"]`);
+    // Instant on purpose: a smooth scroll here would cancel the page's smooth jump in Chrome.
+    if (bar && btn) bar.scrollLeft = btn.offsetLeft - bar.clientWidth / 2 + btn.clientWidth / 2;
+  }, [active]);
+  return (
+    <div className="sticky top-14 md:top-[52px] z-30 -mx-4 px-4 md:mx-0 md:px-0 py-2 bg-gray-50/90 backdrop-blur-md">
+      <div ref={barRef} className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {NAV.map(([id, label]) => (
+          <button key={id} type="button" data-nav={id} onClick={() => scrollToSection(id)}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors ${
+              active === id ? 'bg-gray-900 text-white' : 'bg-white text-gray-500 border border-gray-200 hover:text-gray-900'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PlanMap({ onOpenDay }) {
+  const groups = [
+    ['Start here', [['matt', 'Matt vs you'], ['numbers', 'Your numbers'], ['week', 'Your week']]],
+    ['Food', [['favourites', 'Favourites'], ['vitamins', 'Vitamins'], ['sunday', 'Sunday night']]],
+    ['Training & tracking', [['cardio', 'Cardio'], ['training', 'Training'], ['checkin', 'Weekly check-in'], ['goal', 'Goal'], ['rules', 'Rules']]],
+  ];
+  const dayGroups = [
+    ['Your days', 'week'],
+    ['Occasions & cheat meals', 'event'],
+  ];
+  const chip = 'px-3 py-1.5 rounded-full text-xs font-bold transition-colors';
+  return (
+    <Card>
+      <div className="flex items-center gap-2 mb-4">
+        <LayoutList size={16} className="text-amber-500" />
+        <p className="font-bold text-gray-900">Plan map</p>
+        <p className="text-[11px] text-gray-400">Tap to jump</p>
+      </div>
+      <div className="space-y-4">
+        {dayGroups.map(([label, group]) => (
+          <div key={group}>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">{label}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {Object.entries(DAYS).filter(([, d]) => (d.group || 'week') === group).map(([key, d]) => (
+                <button key={key} type="button" onClick={() => onOpenDay(key)}
+                  className={`${chip} ${group === 'event' ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-gray-900 text-white hover:bg-gray-700'}`}>
+                  {d.tab}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {groups.map(([label, items]) => (
+          <div key={label}>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">{label}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {items.map(([id, text]) => (
+                <button key={id} type="button" onClick={() => scrollToSection(id)}
+                  className={`${chip} bg-gray-50 text-gray-600 hover:bg-gray-100`}>
+                  {text}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
 
@@ -611,9 +781,20 @@ const COMPARE = [
   },
 ];
 
+// Real pixel sizes, so the lazy screenshots reserve their space and jumps land right.
+const IMG_SIZE = {
+  '/plan/matt-problem.jpg': [1000, 522],
+  '/plan/matt-numbers.jpg': [640, 760],
+  '/plan/matt-training-day.jpg': [880, 460],
+  '/plan/matt-eating-out.jpg': [934, 330],
+  '/plan/matt-drinking.jpg': [940, 480],
+  '/plan/matt-cardio.jpg': [740, 430],
+  '/plan/matt-workout.jpg': [1000, 360],
+};
+
 function MattVsYou({ onZoom }) {
   return (
-    <Card>
+    <Card id="matt">
       <div className="flex items-start gap-3 mb-6">
         <div className="w-10 h-10 rounded-2xl bg-red-600 text-white flex items-center justify-center flex-shrink-0">
           <Youtube size={18} />
@@ -636,7 +817,8 @@ function MattVsYou({ onZoom }) {
                 <span className="inline-block text-[9px] font-bold uppercase tracking-wider bg-gray-200 text-gray-600 rounded-full px-2 py-0.5 mb-2">Matt</span>
                 <button type="button" onClick={() => onZoom(row.img)} className="relative block w-full group">
                   <img src={row.img} alt={`Matt: ${row.topic}`} loading="lazy"
-                    className="w-full rounded-lg border border-gray-200 bg-white" />
+                    width={IMG_SIZE[row.img]?.[0]} height={IMG_SIZE[row.img]?.[1]}
+                    className="w-full h-auto rounded-lg border border-gray-200 bg-white" />
                   <span className="absolute bottom-1.5 right-1.5 bg-black/60 text-white rounded-full p-1 opacity-80 group-hover:opacity-100">
                     <ZoomIn size={13} />
                   </span>
@@ -684,8 +866,24 @@ function Lightbox({ src, onClose }) {
 export default function LeanPlanPage() {
   const [dayTab, setDayTab] = useState('wed');
   const [zoom, setZoom] = useState(null);
+  const activeSection = useActiveSection();
   const day = DAYS[dayTab];
   const dayTotals = totals(day.meals);
+  // Select a day, then scroll once the new day has rendered (scrolling in the
+  // same tick as the re-render gets cut short).
+  const [jump, setJump] = useState(0);
+  const openDay = (key) => { setDayTab(key); setJump((n) => n + 1); };
+  // Keep the selected day's pill visible in its (horizontally scrolling) row.
+  useEffect(() => {
+    const btn = document.querySelector(`[data-day="${dayTab}"]`);
+    const row = btn?.parentElement;
+    if (row) row.scrollLeft += btn.getBoundingClientRect().left - row.getBoundingClientRect().left - 16;
+  }, [dayTab]);
+  useEffect(() => {
+    if (!jump) return undefined;
+    const id = requestAnimationFrame(() => scrollToSection('days'));
+    return () => cancelAnimationFrame(id);
+  }, [jump]);
 
   return (
     <motion.div
@@ -724,10 +922,13 @@ export default function LeanPlanPage() {
         </a>
       </div>
 
+      <SectionNav active={activeSection} />
+      <PlanMap onOpenDay={openDay} />
+
       <MattVsYou onZoom={setZoom} />
 
       {/* 1. Numbers */}
-      <Card>
+      <Card id="numbers">
         <SectionTitle step={1} icon={Flame} title="Your numbers"
           sub="Matt: maintenance 3,000, minus 500. A moderate deficit, never a crash diet." />
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5 flex gap-3">
@@ -735,7 +936,7 @@ export default function LeanPlanPage() {
           <p className="text-sm text-amber-900 leading-relaxed">
             <strong>Your maintenance: 2,000 kcal</strong> (your TDEE). Carter's rule, exactly as he did it for Matt:
             <strong> minus 500</strong>, so you eat <strong>~1,500 a day on average</strong>. If the scale drops faster than
-            0.8 kg a week, it means you burn more than 2,000, and Step 8 adds food back.
+            0.8 kg a week, it means you burn more than 2,000, and Step 9 adds food back.
           </p>
         </div>
         <div className="mb-5">
@@ -777,13 +978,14 @@ export default function LeanPlanPage() {
       </Card>
 
       {/* 2. Week */}
-      <Card>
-        <SectionTitle step={2} icon={CalendarDays} title="Your week" sub="Your 3 gym slots carry the higher calories, and your favourite meals." />
+      <Card id="week">
+        <SectionTitle step={2} icon={CalendarDays} title="Your week" sub="Your 3 gym slots carry the higher calories, and your favourite meals. Tap a day to open its meals." />
         <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
           {WEEK.map((w) => {
             const gym = w.type === 'training';
             return (
-              <div key={w.d} className={`rounded-xl p-2 sm:p-3 text-center ${gym ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-700'}`}>
+              <button key={w.d} type="button" onClick={() => openDay(w.plan)}
+                className={`rounded-xl p-2 sm:p-3 text-center transition-transform active:scale-95 hover:ring-2 hover:ring-amber-300 ${gym ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-700'}`}>
                 <p className={`text-[10px] font-bold uppercase tracking-wider ${gym ? 'text-amber-400' : 'text-gray-400'}`}>{w.d}</p>
                 {gym ? (
                   <>
@@ -802,14 +1004,26 @@ export default function LeanPlanPage() {
                 <p className={`text-[9px] sm:text-[10px] tabular-nums mt-1 ${gym ? 'text-gray-400' : 'text-gray-400'}`}>
                   {(gym ? TARGETS.training : TARGETS.rest).kcal.toLocaleString()}
                 </p>
-              </div>
+                {w.weeklyVit && <Pill size={11} className="mx-auto mt-1 text-emerald-400" aria-label="B9 + B12 today" />}
+              </button>
             );
           })}
         </div>
+        <div className="mt-4 bg-emerald-50 rounded-xl p-3 flex gap-2.5 items-start">
+          <Pill size={16} className="text-emerald-600 flex-shrink-0 mt-0.5" />
+          <p className="text-xs text-emerald-900 leading-relaxed">
+            <strong>Every morning</strong> with coffee #1: vitamin D + vitamin C.
+            <strong> Sunday</strong>: + B9 and B12. <strong>Every day</strong>: 2 coffees, 7:30 and after lunch.
+          </p>
+        </div>
+        <p className="text-[11px] text-gray-400 mt-3">
+          Cheat nights (sushi or japonais à volonté) go on a Friday, Saturday or Sunday night, in place of that night's dinner.
+          They're in the occasions, step 3.
+        </p>
       </Card>
 
       {/* 3. Sample days */}
-      <Card>
+      <Card id="days">
         <SectionTitle step={3} icon={Utensils} title="A day of eating"
           sub="Matt's plan had a set daily structure, plus game plans for eating out. Here are yours, with totals that actually add up." />
         <div className="space-y-3 mb-4">
@@ -818,7 +1032,7 @@ export default function LeanPlanPage() {
               <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">{label}</p>
               <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {Object.entries(DAYS).filter(([, d]) => (d.group || 'week') === group).map(([key, d]) => (
-                  <button key={key} onClick={() => setDayTab(key)}
+                  <button key={key} data-day={key} onClick={() => setDayTab(key)}
                     className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-all ${
                       dayTab === key
                         ? (group === 'event' ? 'bg-amber-500 text-white shadow-md' : 'bg-gray-900 text-white shadow-md')
@@ -885,7 +1099,7 @@ export default function LeanPlanPage() {
       </Card>
 
       {/* 4. Favourites */}
-      <Card>
+      <Card id="favourites">
         <SectionTitle step={4} icon={Pizza} title="Your favourites, structured"
           sub="Matt kept Jersey Mike's, BBQ and burgers. The trick was knowing exactly what to order." />
         <div className="grid sm:grid-cols-2 gap-3">
@@ -911,9 +1125,36 @@ export default function LeanPlanPage() {
         </div>
       </Card>
 
-      {/* 5. Sunday night */}
-      <Card className="border-indigo-100">
-        <SectionTitle step={5} icon={Moon} title="Sunday night game plan"
+      {/* 5. Vitamins */}
+      <Card id="vitamins">
+        <SectionTitle step={5} icon={Pill} title="Vitamins"
+          sub="About 0 kcal, so they don't touch your numbers. They're written into every day in step 3 so you don't forget." />
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div className="border border-gray-100 rounded-xl p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-2">Every morning · with coffee #1</p>
+            <ul className="space-y-1.5 text-sm text-gray-700">
+              <li className="flex gap-2"><Pill size={14} className="text-emerald-500 flex-shrink-0 mt-0.5" /><span><strong className="text-gray-900">Vitamin D</strong>: 1 filament</span></li>
+              <li className="flex gap-2"><Pill size={14} className="text-emerald-500 flex-shrink-0 mt-0.5" /><span><strong className="text-gray-900">Vitamin C</strong>: 1 à croquer</span></li>
+            </ul>
+          </div>
+          <div className="border border-gray-100 rounded-xl p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-2">Once a week · Sunday morning</p>
+            <ul className="space-y-1.5 text-sm text-gray-700">
+              <li className="flex gap-2"><Pill size={14} className="text-emerald-500 flex-shrink-0 mt-0.5" /><span><strong className="text-gray-900">B9</strong> (acide folique)</span></li>
+              <li className="flex gap-2"><Pill size={14} className="text-emerald-500 flex-shrink-0 mt-0.5" /><span><strong className="text-gray-900">B12</strong></span></li>
+            </ul>
+          </div>
+        </div>
+        <ul className="mt-4 space-y-2 text-sm text-gray-600">
+          <li>Vitamin D absorbs better with a bit of food (it's fat-soluble), so on gym days take it with the digestive.</li>
+          <li>Sunday is your B9 + B12 day: a fixed day is how you don't forget. Missed it? Take it on Monday, don't double up.</li>
+          <li>Stick to the dose on the box, or what your doctor or pharmacist told you.</li>
+        </ul>
+      </Card>
+
+      {/* 6. Sunday night */}
+      <Card id="sunday" className="border-indigo-100">
+        <SectionTitle step={6} icon={Moon} title="Sunday night game plan"
           sub="Matt had a drinking game plan for nights out, because that's where he used to fall off. Yours is Sunday night." />
         <ol className="space-y-2.5 text-sm text-gray-700">
           {[
@@ -921,7 +1162,7 @@ export default function LeanPlanPage() {
             ['Buy single-serve packs only.', 'The family bag is how 300 kcal turns into 900.'],
             ['Bowl, sofa, no bag in your lap.', 'Pour it, put the rest away, then sit down.'],
             ['Protein first.', 'By the treat you\'ve had ~120 g of protein, so you\'re not starving for it.'],
-            ['Sushi night instead?', 'Swap the KFC and the treat for your 18 California saumon cheese. See "Sushi night" in the occasions (step 3).'],
+            ['Sushi or buffet instead?', 'Swap the KFC and the treat for sushi night or a japonais à volonté. Both are in the occasions (step 3).'],
             ['If it goes over, nothing happens.', 'No guilt, no "Monday reset". Monday is a normal rest day.'],
           ].map(([k, v], i) => (
             <li key={k} className="flex gap-3">
@@ -932,9 +1173,9 @@ export default function LeanPlanPage() {
         </ol>
       </Card>
 
-      {/* 6. Cardio */}
-      <Card>
-        <SectionTitle step={6} icon={Footprints} title="Cardio: almost none" sub="Matt did 10k steps and an optional 20-minute incline walk. No running, no HIIT." />
+      {/* 7. Cardio */}
+      <Card id="cardio">
+        <SectionTitle step={7} icon={Footprints} title="Cardio: almost none" sub="Matt did 10k steps and an optional 20-minute incline walk. No running, no HIIT." />
         <div className="grid sm:grid-cols-3 gap-3 text-sm">
           <div className="bg-emerald-50 rounded-xl p-4">
             <p className="font-bold text-emerald-900">10k steps, every day</p>
@@ -951,9 +1192,9 @@ export default function LeanPlanPage() {
         </div>
       </Card>
 
-      {/* 7. Training */}
-      <Card>
-        <SectionTitle step={7} icon={Dumbbell} title="Training: 3 × 45 min, low volume"
+      {/* 8. Training */}
+      <Card id="training">
+        <SectionTitle step={8} icon={Dumbbell} title="Training: 3 × 45 min, low volume"
           sub="Matt got stronger on every lift in a deficit by doing less, not more." />
         <TrainingProgram />
         <div className="bg-gray-50 rounded-xl p-4 text-sm text-gray-700 space-y-2">
@@ -964,23 +1205,23 @@ export default function LeanPlanPage() {
         </div>
       </Card>
 
-      {/* 8. Check-ins */}
-      <Card>
-        <SectionTitle step={8} icon={TrendingDown} title="Weekly check-in" sub="This is what corrects the calorie guess from Step 1." />
+      {/* 9. Check-ins */}
+      <Card id="checkin">
+        <SectionTitle step={9} icon={TrendingDown} title="Weekly check-in" sub="This is what corrects the calorie guess from Step 1." />
         <ul className="space-y-2 text-sm text-gray-700 mb-4">
           <li><strong className="text-gray-900">Weigh every morning</strong>, after the toilet, before food. Only the 7-day average counts.</li>
           <li><strong className="text-gray-900">Every Sunday</strong>: waist at the belly button, and photos every 2 weeks (same light, same time).</li>
         </ul>
         <div className="grid sm:grid-cols-3 gap-2 text-sm">
           <div className="bg-emerald-50 rounded-xl p-3"><p className="font-bold text-emerald-900">−0.4 to −0.7 kg/week</p><p className="text-xs text-emerald-800/80 mt-1">Perfect. Change nothing.</p></div>
-          <div className="bg-amber-50 rounded-xl p-3"><p className="font-bold text-amber-900">Less than −0.3 for 2 weeks</p><p className="text-xs text-amber-800/80 mt-1">Add the optional 20 min zone 2 walks (Step 6) before eating less. You're already at 1,500.</p></div>
+          <div className="bg-amber-50 rounded-xl p-3"><p className="font-bold text-amber-900">Less than −0.3 for 2 weeks</p><p className="text-xs text-amber-800/80 mt-1">Add the optional 20 min zone 2 walks (Step 7) before eating less. You're already at 1,500.</p></div>
           <div className="bg-rose-50 rounded-xl p-3"><p className="font-bold text-rose-900">Faster than −0.8 kg/week</p><p className="text-xs text-rose-800/80 mt-1">You burn more than 2,000. Add 150-300 kcal: allumettes back to 250 g, a 4th pizza slice. Losing too fast costs muscle.</p></div>
         </div>
       </Card>
 
-      {/* 9. Reality check */}
-      <Card>
-        <SectionTitle step={9} icon={Scale} title="About 62 kg, 12% and jacked" sub="Worth knowing before you start, so you don't chase the wrong number." />
+      {/* 10. Reality check */}
+      <Card id="goal">
+        <SectionTitle step={10} icon={Scale} title="About 62 kg, 12% and jacked" sub="Worth knowing before you start, so you don't chase the wrong number." />
         <div className="space-y-2 text-sm text-gray-700 leading-relaxed">
           <p>62 kg at 12% body fat means about <strong className="text-gray-900">54.5 kg of lean mass</strong>.</p>
           <p>If you're around <strong className="text-gray-900">20% fat now</strong>, you have ~55 kg of lean mass and you'll land at 12% right around
@@ -991,9 +1232,9 @@ export default function LeanPlanPage() {
         </div>
       </Card>
 
-      {/* 10. Mindset */}
-      <Card>
-        <SectionTitle step={10} icon={Brain} title="The rules that make it stick" sub="Why Matt could keep going for 90 days instead of 10." />
+      {/* 11. Mindset */}
+      <Card id="rules">
+        <SectionTitle step={11} icon={Brain} title="The rules that make it stick" sub="Why Matt could keep going for 90 days instead of 10." />
         <div className="grid sm:grid-cols-2 gap-3">
           {MINDSET.map(([k, v]) => (
             <div key={k} className="flex gap-2.5">
