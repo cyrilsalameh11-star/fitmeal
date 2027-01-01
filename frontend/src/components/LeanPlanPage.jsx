@@ -47,8 +47,8 @@ const FOOD = {
   sushi18:  { name: '18 California saumon cheese',           kcal: 870, p: 30, c: 112, f: 34 },
   soySweet: { name: 'Sauce soja sucrée, 1 tbsp',             kcal: 40,  p: 0,  c: 9,  f: 0 },
   // Japonais à volonté (Paris buffet), rough estimates for a realistic "eat what I want" night.
-  // Yakitori = grilled skewers glazed with sweet soy. Buffet skewer ~50 g: chicken ~80 kcal, bœuf-fromage ~130 kcal.
-  buffetProtein: { name: '4 yakitori poulet + 2 yakitori bœuf-fromage + 4 salmon sashimi', kcal: 700, p: 66, c: 26, f: 38 },
+  // Bœuf-fromage skewer (~50 g) ~130 kcal. Buffet tempura de crevette ~50 kcal a piece (bigger than the 16-25 kcal in food databases).
+  buffetProtein: { name: '6 tempura de crevettes + 2 yakitori bœuf-fromage + 6 salmon sashimi', kcal: 740, p: 50, c: 30, f: 46 },
   buffetSushi:   { name: '~10 sushi and maki',                  kcal: 450, p: 17, c: 71, f: 12 },
   buffetFried:   { name: 'Fried chicken (karaage / poulet frit, ~6 pieces)', kcal: 360, p: 22, c: 18, f: 22 },
   buffetDessert: { name: '2 scoops of ice cream + 1 donut',     kcal: 500, p: 6,  c: 62, f: 25 },
@@ -203,15 +203,15 @@ const DAYS = {
       ['10:30', 'Post-workout', [['bar', 2]]],
       ['13:30', 'Lunch: lean and protein-only', [['steak', 2]]],
       ['14:30', 'Coffee #2', [['coffee', 1]]],
-      ['20:00', 'Plate 1: meat and protein only', [['buffetProtein', 1], ['zero', 1]]],
+      ['20:00', 'Plate 1: protein first', [['buffetProtein', 1], ['zero', 1]]],
       ['20:20', 'Plate 2: sushi & maki', [['buffetSushi', 1]]],
       ['20:40', 'Plate 3: fried chicken', [['buffetFried', 1]]],
       ['21:00', 'Dessert: whatever you want', [['buffetDessert', 1]]],
     ],
     note: 'Your big cheat meal, so the day is built around it: lean lunch, a protein plate first, then whatever you want. The day lands around 2,800, about 1,100 more than a normal gym day. That week still averages ~1,680, under your 2,000 maintenance, so you keep losing, just slower (~0.3 kg instead of ~0.45). Once a week at most, on a Friday, Saturday or Sunday night: it replaces that night\'s dinner.',
     guide: {
-      pick: ['Yakitori = the brochettes: small skewers grilled and glazed with sweet soy. Chicken, chicken meatballs, or beef rolled around cheese (bœuf-fromage)', 'Plate 1 = meat and protein only: yakitori poulet, a couple of bœuf-fromage, a few salmon sashimi', 'Eat plate 1 first and slowly: it fills you up before the rice and the fried stuff', 'Then anything you want: sushi, maki, fried chicken, ice cream, donuts', 'Water, Coke Zero or green tea'],
-      easy: ['Bœuf-fromage: ~130 kcal a skewer vs ~80 for chicken, so 2 or 3, not 6', 'Sweet sauces (teriyaki, sweet soy): a little', 'Fried chicken: 1 plate (~6 pieces) rather than 3'],
+      pick: ['Plate 1 = protein first: tempura de crevettes, 2 yakitori bœuf-fromage (the beef-and-cheese brochettes), a few salmon sashimi', 'Eat plate 1 first and slowly: it fills you up before the rice and the fried chicken', 'Then anything you want: sushi, maki, fried chicken, ice cream, donuts', 'Water, Coke Zero or green tea'],
+      easy: ['Bœuf-fromage: ~130 kcal a skewer, so 2 or 3, not 6', 'Tempura: ~50 kcal a piece, mostly batter, so 6 rather than a full plate', 'Sweet sauces (teriyaki, sweet soy): a little', 'Fried chicken: 1 plate (~6 pieces) rather than 3'],
       skip: ['Skipping plate 1 to "save room"', 'Regular soda or beer: the buffet is already ~2,000 kcal', 'A "detox" or skipped meals the next day: back to the normal plan at breakfast'],
     },
   },
@@ -328,7 +328,7 @@ const FAVOURITES = [
   },
   {
     icon: UtensilsCrossed, name: 'Japonais à volonté (big cheat meal)', when: 'Once a week max: Friday, Saturday or Sunday night',
-    order: 'Plate 1 all meat and protein (yakitori brochettes: chicken and bœuf-fromage, a few salmon sashimi). Then whatever you want: sushi, maki, fried chicken, ice cream, donuts',
+    order: 'Plate 1 protein first (tempura de crevettes, 2 yakitori bœuf-fromage, a few salmon sashimi). Then whatever you want: sushi, maki, fried chicken, ice cream, donuts',
     numbers: 'Buffet ≈ 2,000 kcal · the whole day ≈ 2,800',
     skip: 'Skipping plate 1, regular soda or beer, and "making up for it" the next day. The plan already counts it.',
   },
